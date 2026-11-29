@@ -2,7 +2,7 @@
   "version": 1,
   "market": "MNQ",
   "priceSource": "Yahoo Finance NQ=F daily bars (CME E-mini Nasdaq-100 futures; MNQ has the same price)",
-  "generatedAt": "2026-11-27T22:57:12-05:00",
+  "generatedAt": "2026-11-28T22:04:24-05:00",
   "session": {
     "tradingDay": "2026-11-30",
     "start": "2026-11-29T18:00:00-05:00",
