@@ -2,7 +2,7 @@
   "version": 1,
   "market": "MNQ",
   "priceSource": "Yahoo Finance NQ=F daily bars (CME E-mini Nasdaq-100 futures; MNQ has the same price)",
-  "generatedAt": "2026-11-28T22:04:24-05:00",
+  "generatedAt": "2026-11-29T22:29:49-05:00",
   "session": {
     "tradingDay": "2026-11-30",
     "start": "2026-11-29T18:00:00-05:00",
@@ -10,22 +10,22 @@
   },
   "levels": [
     {
-      "price": 26868.75,
+      "price": 27085.0,
       "label": "PD High",
       "kind": "resistance",
-      "why": "Previous trading day's high (Fri 27 Nov)."
+      "why": "Previous trading day's high (Sun 29 Nov)."
     },
     {
-      "price": 25997.5,
+      "price": 26768.25,
       "label": "PD Low",
       "kind": "support",
-      "why": "Previous trading day's low (Fri 27 Nov)."
+      "why": "Previous trading day's low (Sun 29 Nov)."
     },
     {
-      "price": 26765.0,
+      "price": 27021.25,
       "label": "PD Close",
       "kind": "reference",
-      "why": "Previous trading day's settlement-time close (Fri 27 Nov)."
+      "why": "Previous trading day's settlement-time close (Sun 29 Nov)."
     },
     {
       "price": 27137.0,
@@ -52,18 +52,129 @@
       "why": "Low of October 2026."
     }
   ],
-  "atr14": 1087.7,
+  "atr14": 1012.12,
   "riskInterval": {
     "product": "NQ / MNQ",
     "manual": 291.75,
     "manualDate": "2026-11-26",
-    "estimate": 295.5,
+    "estimate": 291.25,
     "method": "price x stdev(20 daily log returns) x calibration factor",
     "factor": 0.3669,
     "calibratedOn": 2,
     "note": "Estimate, not the trader's number. The manual value is the last one he showed."
   },
-  "events": [],
+  "events": [
+    {
+      "time": "2026-11-29T20:05:00-05:00",
+      "timeNY": "Sun 8:05 PM",
+      "currency": "JPY",
+      "title": "BOJ Gov Ueda Speaks",
+      "impact": "High",
+      "forecast": null,
+      "previous": null,
+      "inSession": true
+    },
+    {
+      "time": "2026-12-01T03:15:00-05:00",
+      "timeNY": "Tue 3:15 AM",
+      "currency": "AUD",
+      "title": "RBA Gov Bullock Speaks",
+      "impact": "High",
+      "forecast": null,
+      "previous": null,
+      "inSession": false
+    },
+    {
+      "time": "2026-12-01T10:00:00-05:00",
+      "timeNY": "Tue 10:00 AM",
+      "currency": "USD",
+      "title": "ISM Manufacturing PMI",
+      "impact": "Medium",
+      "forecast": "55.2",
+      "previous": "55.5",
+      "inSession": false
+    },
+    {
+      "time": "2026-12-01T10:00:00-05:00",
+      "timeNY": "Tue 10:00 AM",
+      "currency": "USD",
+      "title": "JOLTS Job Openings",
+      "impact": "Medium",
+      "forecast": "7.49M",
+      "previous": "7.52M",
+      "inSession": false
+    },
+    {
+      "time": "2026-12-01T19:30:00-05:00",
+      "timeNY": "Tue 7:30 PM",
+      "currency": "AUD",
+      "title": "GDP q/q",
+      "impact": "High",
+      "forecast": "0.5%",
+      "previous": "0.4%",
+      "inSession": false
+    },
+    {
+      "time": "2026-12-03T10:00:00-05:00",
+      "timeNY": "Thu 10:00 AM",
+      "currency": "USD",
+      "title": "ISM Services PMI",
+      "impact": "Medium",
+      "forecast": "54.6",
+      "previous": "54.5",
+      "inSession": false
+    },
+    {
+      "time": "2026-12-04T08:30:00-05:00",
+      "timeNY": "Fri 8:30 AM",
+      "currency": "USD",
+      "title": "Average Hourly Earnings m/m",
+      "impact": "High",
+      "forecast": "0.3%",
+      "previous": "0.4%",
+      "inSession": false
+    },
+    {
+      "time": "2026-12-04T08:30:00-05:00",
+      "timeNY": "Fri 8:30 AM",
+      "currency": "USD",
+      "title": "Non-Farm Employment Change",
+      "impact": "High",
+      "forecast": "92K",
+      "previous": "165K",
+      "inSession": false
+    },
+    {
+      "time": "2026-12-04T08:30:00-05:00",
+      "timeNY": "Fri 8:30 AM",
+      "currency": "USD",
+      "title": "Unemployment Rate",
+      "impact": "High",
+      "forecast": "4.1%",
+      "previous": "4.1%",
+      "inSession": false
+    },
+    {
+      "time": "2026-12-04T10:00:00-05:00",
+      "timeNY": "Fri 10:00 AM",
+      "currency": "USD",
+      "title": "Prelim UoM Consumer Sentiment",
+      "impact": "Medium",
+      "forecast": "53.1",
+      "previous": "51.0",
+      "inSession": false
+    },
+    {
+      "time": "2026-12-04T10:00:00-05:00",
+      "timeNY": "Fri 10:00 AM",
+      "currency": "USD",
+      "title": "Prelim UoM Inflation Expectations",
+      "impact": "Medium",
+      "forecast": null,
+      "previous": "4.3%",
+      "inSession": false
+    }
+  ],
   "recap": null,
   "recapNote": "The recap and the 'why' notes are added by the daily Claude research run."
 }
