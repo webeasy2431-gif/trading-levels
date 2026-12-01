@@ -2,30 +2,30 @@
   "version": 1,
   "market": "MNQ",
   "priceSource": "Yahoo Finance NQ=F daily bars (CME E-mini Nasdaq-100 futures; MNQ has the same price)",
-  "generatedAt": "2026-11-29T22:29:49-05:00",
+  "generatedAt": "2026-12-01T05:57:36-05:00",
   "session": {
-    "tradingDay": "2026-11-30",
-    "start": "2026-11-29T18:00:00-05:00",
-    "end": "2026-11-30T17:00:00-05:00"
+    "tradingDay": "2026-12-01",
+    "start": "2026-11-30T18:00:00-05:00",
+    "end": "2026-12-01T17:00:00-05:00"
   },
   "levels": [
     {
-      "price": 27085.0,
+      "price": 27239.5,
       "label": "PD High",
       "kind": "resistance",
-      "why": "Previous trading day's high (Sun 29 Nov)."
+      "why": "Previous trading day's high (Mon 30 Nov)."
     },
     {
       "price": 26768.25,
       "label": "PD Low",
       "kind": "support",
-      "why": "Previous trading day's low (Sun 29 Nov)."
+      "why": "Previous trading day's low (Mon 30 Nov)."
     },
     {
-      "price": 27021.25,
+      "price": 27100.5,
       "label": "PD Close",
       "kind": "reference",
-      "why": "Previous trading day's settlement-time close (Sun 29 Nov)."
+      "why": "Previous trading day's settlement-time close (Mon 30 Nov)."
     },
     {
       "price": 27137.0,
@@ -40,40 +40,42 @@
       "why": "Low of the week of Mon 23 Nov."
     },
     {
-      "price": 31616.5,
-      "label": "Prev Month High",
+      "price": 27239.5,
+      "label": "Week High",
       "kind": "resistance",
-      "why": "High of October 2026."
+      "why": "High of this week so far."
     },
     {
-      "price": 28232.75,
+      "price": 26768.25,
+      "label": "Week Low",
+      "kind": "support",
+      "why": "Low of this week so far."
+    },
+    {
+      "price": 28969.0,
+      "label": "Prev Month High",
+      "kind": "resistance",
+      "why": "High of November 2026."
+    },
+    {
+      "price": 24976.5,
       "label": "Prev Month Low",
       "kind": "support",
-      "why": "Low of October 2026."
+      "why": "Low of November 2026."
     }
   ],
-  "atr14": 1012.12,
+  "atr14": 1023.16,
   "riskInterval": {
     "product": "NQ / MNQ",
     "manual": 291.75,
     "manualDate": "2026-11-26",
-    "estimate": 291.25,
+    "estimate": 292.75,
     "method": "price x stdev(20 daily log returns) x calibration factor",
     "factor": 0.3669,
     "calibratedOn": 2,
     "note": "Estimate, not the trader's number. The manual value is the last one he showed."
   },
   "events": [
-    {
-      "time": "2026-11-29T20:05:00-05:00",
-      "timeNY": "Sun 8:05 PM",
-      "currency": "JPY",
-      "title": "BOJ Gov Ueda Speaks",
-      "impact": "High",
-      "forecast": null,
-      "previous": null,
-      "inSession": true
-    },
     {
       "time": "2026-12-01T03:15:00-05:00",
       "timeNY": "Tue 3:15 AM",
@@ -82,7 +84,7 @@
       "impact": "High",
       "forecast": null,
       "previous": null,
-      "inSession": false
+      "inSession": true
     },
     {
       "time": "2026-12-01T10:00:00-05:00",
@@ -90,9 +92,9 @@
       "currency": "USD",
       "title": "ISM Manufacturing PMI",
       "impact": "Medium",
-      "forecast": "55.2",
+      "forecast": "55.0",
       "previous": "55.5",
-      "inSession": false
+      "inSession": true
     },
     {
       "time": "2026-12-01T10:00:00-05:00",
@@ -100,9 +102,9 @@
       "currency": "USD",
       "title": "JOLTS Job Openings",
       "impact": "Medium",
-      "forecast": "7.49M",
+      "forecast": "7.44M",
       "previous": "7.52M",
-      "inSession": false
+      "inSession": true
     },
     {
       "time": "2026-12-01T19:30:00-05:00",
@@ -140,7 +142,7 @@
       "currency": "USD",
       "title": "Non-Farm Employment Change",
       "impact": "High",
-      "forecast": "92K",
+      "forecast": "94K",
       "previous": "165K",
       "inSession": false
     },
@@ -160,7 +162,7 @@
       "currency": "USD",
       "title": "Prelim UoM Consumer Sentiment",
       "impact": "Medium",
-      "forecast": "53.1",
+      "forecast": "53.4",
       "previous": "51.0",
       "inSession": false
     },
