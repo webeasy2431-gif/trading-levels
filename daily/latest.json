@@ -2,30 +2,30 @@
   "version": 1,
   "market": "MNQ",
   "priceSource": "Yahoo Finance NQ=F daily bars (CME E-mini Nasdaq-100 futures; MNQ has the same price)",
-  "generatedAt": "2026-12-01T05:57:36-05:00",
+  "generatedAt": "2026-12-02T12:30:39-05:00",
   "session": {
-    "tradingDay": "2026-12-01",
-    "start": "2026-11-30T18:00:00-05:00",
-    "end": "2026-12-01T17:00:00-05:00"
+    "tradingDay": "2026-12-02",
+    "start": "2026-12-01T18:00:00-05:00",
+    "end": "2026-12-02T17:00:00-05:00"
   },
   "levels": [
     {
-      "price": 27239.5,
+      "price": 27613.25,
       "label": "PD High",
       "kind": "resistance",
-      "why": "Previous trading day's high (Mon 30 Nov)."
+      "why": "Previous trading day's high (Tue 01 Dec)."
     },
     {
-      "price": 26768.25,
+      "price": 27036.75,
       "label": "PD Low",
       "kind": "support",
-      "why": "Previous trading day's low (Mon 30 Nov)."
+      "why": "Previous trading day's low (Tue 01 Dec)."
     },
     {
-      "price": 27100.5,
+      "price": 27563.25,
       "label": "PD Close",
       "kind": "reference",
-      "why": "Previous trading day's settlement-time close (Mon 30 Nov)."
+      "why": "Previous trading day's settlement-time close (Tue 01 Dec)."
     },
     {
       "price": 27137.0,
@@ -40,7 +40,7 @@
       "why": "Low of the week of Mon 23 Nov."
     },
     {
-      "price": 27239.5,
+      "price": 27613.25,
       "label": "Week High",
       "kind": "resistance",
       "why": "High of this week so far."
@@ -64,48 +64,18 @@
       "why": "Low of November 2026."
     }
   ],
-  "atr14": 1023.16,
+  "atr14": 1021.98,
   "riskInterval": {
     "product": "NQ / MNQ",
     "manual": 291.75,
     "manualDate": "2026-11-26",
-    "estimate": 292.75,
+    "estimate": 299.5,
     "method": "price x stdev(20 daily log returns) x calibration factor",
     "factor": 0.3669,
     "calibratedOn": 2,
     "note": "Estimate, not the trader's number. The manual value is the last one he showed."
   },
   "events": [
-    {
-      "time": "2026-12-01T03:15:00-05:00",
-      "timeNY": "Tue 3:15 AM",
-      "currency": "AUD",
-      "title": "RBA Gov Bullock Speaks",
-      "impact": "High",
-      "forecast": null,
-      "previous": null,
-      "inSession": true
-    },
-    {
-      "time": "2026-12-01T10:00:00-05:00",
-      "timeNY": "Tue 10:00 AM",
-      "currency": "USD",
-      "title": "ISM Manufacturing PMI",
-      "impact": "Medium",
-      "forecast": "55.0",
-      "previous": "55.5",
-      "inSession": true
-    },
-    {
-      "time": "2026-12-01T10:00:00-05:00",
-      "timeNY": "Tue 10:00 AM",
-      "currency": "USD",
-      "title": "JOLTS Job Openings",
-      "impact": "Medium",
-      "forecast": "7.44M",
-      "previous": "7.52M",
-      "inSession": true
-    },
     {
       "time": "2026-12-01T19:30:00-05:00",
       "timeNY": "Tue 7:30 PM",
@@ -114,7 +84,7 @@
       "impact": "High",
       "forecast": "0.5%",
       "previous": "0.4%",
-      "inSession": false
+      "inSession": true
     },
     {
       "time": "2026-12-03T10:00:00-05:00",
@@ -142,7 +112,7 @@
       "currency": "USD",
       "title": "Non-Farm Employment Change",
       "impact": "High",
-      "forecast": "94K",
+      "forecast": "92K",
       "previous": "165K",
       "inSession": false
     },
