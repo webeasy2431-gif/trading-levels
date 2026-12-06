@@ -5,7 +5,7 @@ Daily MNQ levels, news times and a research recap, read by the NinjaTrader
 
 **Latest file:** https://raw.githubusercontent.com/webeasy2431-gif/trading-levels/main/daily/latest.json
 
-**NinjaTrader indicator:** [`ninjatrader/`](ninjatrader/) (install steps in its README).
+**NinjaTrader indicators:** [`ninjatrader/`](ninjatrader/): PropSim Levels and PropSim Footprint (install steps in its README).
 
 ## How it updates
 

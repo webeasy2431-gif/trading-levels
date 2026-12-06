@@ -1,3 +1,14 @@
+# NinjaTrader 8 indicators
+
+Two indicators, both drawing only (no order code: they never place, change or cancel orders).
+
+- **PropSim Levels** (`PropSimLevels.cs`): session levels, VWAP with VARIS-style bands, S/R,
+  trendlines, the daily file's levels, recap and news.
+- **PropSim Footprint** (`PropSimFootprint.cs`): footprint candles (bid x ask) with bold 400%
+  imbalances, POC, delta and volume per candle, and Chris Creamer's entry sequence.
+
+Jump to: [PropSim Footprint](#propsim-footprint)
+
 # PropSim Levels (NinjaTrader 8 indicator)
 
 Draws on your MNQ chart:
@@ -54,3 +65,72 @@ Recap, News, Paste). It only draws; it never places or changes orders.
 - Hedge-pressure levels (HP / MHP) are not in any free data the script can download, so
   paste them from the stream.
 - Not yet included: markers for the simulator's mechanical setups (planned).
+
+# PropSim Footprint
+
+A footprint chart built from what Chris Creamer (Robbins World Cup champion) describes in his
+interview and on the clips:
+
+| He says | On the chart |
+|---|---|
+| "footprint candles... bid by ask volume and delta" | Each 5-minute candle shows the volume traded at every price: **left = bid (aggressive sellers), right = ask (aggressive buyers)**. Delta and volume are printed under each candle. |
+| "basically like a ladder of delta at each price" | **Display -> DeltaLadder** shows ask minus bid at each price instead. |
+| "lights up these numbers in bold when there is an imbalance of 400% or more" | Numbers turn **bold** (green for buyers, red for sellers) at a **400% diagonal imbalance**: the ask at a price is at least 4x the bid one row lower, or the bid at a price is at least 4x the ask one row higher. |
+| POC, bid/ask volume profile, "delta candles at lower wicks" | Gold box = the candle's **point of control**, blue shading = its **volume profile**, gold square beside the candle = **POC in a wick** (outside the body, a sign of absorption there). |
+| "20,000 contracts per five minutes" as the participation threshold | Candles under 20,000 contracts are greyed out and give no entry signal (setting). |
+| Sellers aggressive at the zone, then "a real aggression coming back the other way from the buyers, and I wait... I want to see us try again. And when we try again and we fail for the second time and flip again, I'm going long." | Optional markers: **sell aggr.** (new low with negative delta), **1st flip: wait** (positive delta with bold buy numbers, low holding), then an **arrow and "2nd flip"** once sellers have tried again near the low and failed and buyers flip again, with the stop one tick under the lowest low of the sequence. Mirrored for shorts. |
+| "every single time they continue putting in the effort, getting that result, I begin to trail behind that aggression" | **Trail guide**: after a signal, a short line that only moves up when a candle has positive delta and closes higher (effort -> result), and "trail hit" when price trades through it. |
+
+The markers are a coded reading of what he describes, to help you see the pattern. They are
+not his own indicator, and he also uses location first (his fib 70.5 / 78.6 / 88.6 levels,
+GEX, value areas); use PropSim Levels for the levels.
+
+## Install and set up
+
+1. Download `PropSimFootprint.cs`, put it in `Documents\NinjaTrader 8\bin\Custom\Indicators\`,
+   and press **F5** in the NinjaScript Editor (as for PropSim Levels). Send Claude a
+   screenshot of any errors.
+2. **Turn on Tick Replay** so past candles get their footprint:
+   - **Tools -> Options -> Market Data** -> tick **Show Tick Replay** -> OK.
+   - On the chart: right-click -> **Data Series** -> tick **Tick Replay** -> OK.
+   - Tick Replay loads every trade, so load only a few days (e.g. *Days to load* 3) to keep
+     it quick.
+   - Without Tick Replay the footprint starts from the moment the chart loads; the first
+     candle is marked `*` because part of it is missing.
+3. **Make room for the numbers:** widen the candles (drag the time axis at the bottom, or
+   raise **Bar distance** in the chart properties to about 120-160) and make the candle
+   **Bar width** small (1-3) in Data Series, so each candle is a thin line with numbers either
+   side. Numbers appear once rows are tall enough; until then a note says to zoom in.
+4. Right-click the chart -> **Indicators** -> **PropSim Footprint** -> Add -> OK.
+
+## How it decides who was aggressive
+
+- A trade **at or above the ask** = an aggressive buyer (right column); **at or below the bid**
+  = an aggressive seller (left column), using the best bid/ask at the time of the trade.
+- Historical data without real bid/ask: NinjaTrader then fills in Bid = trade price,
+  Ask = Bid + 1 tick, which would show every trade as a sell. The indicator detects this and
+  uses the **tick rule** (up-tick = buyer) for those candles instead, and says so on the chart.
+  Live candles use the live bid/ask. *Aggressor* in the settings can force either method.
+- Rows are 1 point (4 ticks) on NQ / MNQ by default (*Ticks per row*); imbalances are compared
+  on those rows. Set it to 1 to see every tick.
+
+## Settings
+
+- **1. Footprint:** Bid x Ask or delta ladder, ticks per row, aggressor method, profile
+  shading, POC, POC-in-wick marker, delta / volume strip, participation threshold (20,000).
+- **2. Imbalances:** ratio (4 = 400%), minimum volume (10), diagonal or same-row comparison,
+  stacked imbalance zones (3+ bold rows in a row, extended to the right).
+- **3. Creamer entry sequence:** markers on / off, how far back a "new low" looks (6 candles),
+  reset after 12 candles, bold rows needed for a flip (2), retest zone (40 ticks = 10 points),
+  break tolerance (4 ticks), trail guide, alert on the second flip.
+- **4. Display / 5. Colours:** minimum row height and column width for numbers, font size,
+  memory, colours.
+
+## Notes
+
+- Totals are checked against NinjaTrader's own candle volume; the volume strip shows the
+  candle's real volume, and `*` marks a candle whose footprint missed some trades.
+- Bold numbers on the candle still forming can change until it closes; the entry sequence only
+  uses closed candles.
+- Renko and Line Break bars don't support Tick Replay (NinjaTrader limitation); use time,
+  tick or range bars.
