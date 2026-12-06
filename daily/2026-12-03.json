@@ -1,0 +1,142 @@
+{
+  "version": 1,
+  "market": "MNQ",
+  "priceSource": "Yahoo Finance NQ=F daily bars (CME E-mini Nasdaq-100 futures; MNQ has the same price)",
+  "generatedAt": "2026-12-03T16:35:13-05:00",
+  "session": {
+    "tradingDay": "2026-12-03",
+    "start": "2026-12-02T18:00:00-05:00",
+    "end": "2026-12-03T17:00:00-05:00"
+  },
+  "levels": [
+    {
+      "price": 27553.0,
+      "label": "PD High",
+      "kind": "resistance",
+      "why": "Previous trading day's high (Wed 02 Dec)."
+    },
+    {
+      "price": 27233.75,
+      "label": "PD Low",
+      "kind": "support",
+      "why": "Previous trading day's low (Wed 02 Dec)."
+    },
+    {
+      "price": 27415.0,
+      "label": "PD Close",
+      "kind": "reference",
+      "why": "Previous trading day's settlement-time close (Wed 02 Dec)."
+    },
+    {
+      "price": 27137.0,
+      "label": "Prev Week High",
+      "kind": "resistance",
+      "why": "High of the week of Mon 23 Nov."
+    },
+    {
+      "price": 25027.5,
+      "label": "Prev Week Low",
+      "kind": "support",
+      "why": "Low of the week of Mon 23 Nov."
+    },
+    {
+      "price": 27613.25,
+      "label": "Week High",
+      "kind": "resistance",
+      "why": "High of this week so far."
+    },
+    {
+      "price": 26768.25,
+      "label": "Week Low",
+      "kind": "support",
+      "why": "Low of this week so far."
+    },
+    {
+      "price": 28969.0,
+      "label": "Prev Month High",
+      "kind": "resistance",
+      "why": "High of November 2026."
+    },
+    {
+      "price": 24976.5,
+      "label": "Prev Month Low",
+      "kind": "support",
+      "why": "Low of November 2026."
+    }
+  ],
+  "atr14": 983.96,
+  "riskInterval": {
+    "product": "NQ / MNQ",
+    "manual": 291.75,
+    "manualDate": "2026-11-26",
+    "estimate": 297.5,
+    "method": "price x stdev(20 daily log returns) x calibration factor",
+    "factor": 0.3669,
+    "calibratedOn": 2,
+    "note": "Estimate, not the trader's number. The manual value is the last one he showed."
+  },
+  "events": [
+    {
+      "time": "2026-12-03T10:00:00-05:00",
+      "timeNY": "Thu 10:00 AM",
+      "currency": "USD",
+      "title": "ISM Services PMI",
+      "impact": "Medium",
+      "forecast": "54.6",
+      "previous": "54.5",
+      "inSession": true
+    },
+    {
+      "time": "2026-12-04T08:30:00-05:00",
+      "timeNY": "Fri 8:30 AM",
+      "currency": "USD",
+      "title": "Average Hourly Earnings m/m",
+      "impact": "High",
+      "forecast": "0.3%",
+      "previous": "0.4%",
+      "inSession": false
+    },
+    {
+      "time": "2026-12-04T08:30:00-05:00",
+      "timeNY": "Fri 8:30 AM",
+      "currency": "USD",
+      "title": "Non-Farm Employment Change",
+      "impact": "High",
+      "forecast": "92K",
+      "previous": "165K",
+      "inSession": false
+    },
+    {
+      "time": "2026-12-04T08:30:00-05:00",
+      "timeNY": "Fri 8:30 AM",
+      "currency": "USD",
+      "title": "Unemployment Rate",
+      "impact": "High",
+      "forecast": "4.1%",
+      "previous": "4.1%",
+      "inSession": false
+    },
+    {
+      "time": "2026-12-04T10:00:00-05:00",
+      "timeNY": "Fri 10:00 AM",
+      "currency": "USD",
+      "title": "Prelim UoM Consumer Sentiment",
+      "impact": "Medium",
+      "forecast": "53.4",
+      "previous": "51.0",
+      "inSession": false
+    },
+    {
+      "time": "2026-12-04T10:00:00-05:00",
+      "timeNY": "Fri 10:00 AM",
+      "currency": "USD",
+      "title": "Prelim UoM Inflation Expectations",
+      "impact": "Medium",
+      "forecast": null,
+      "previous": "4.3%",
+      "inSession": false
+    }
+  ],
+  "recap": null,
+  "recapNote": "The recap and the 'why' notes are added by the daily Claude research run."
+}
