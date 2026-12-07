@@ -17,18 +17,21 @@ Draws on your MNQ chart:
 - **Session VWAP with VARIS-style bands:** bands at 1/3, 1/2 and 2/3 of the risk interval and the DD bands at a full risk interval from VWAP, with the zone between 1/2 and 1 shaded. The settings mirror the trader's VARIS V3.0 panel (same groups and defaults: NQ / MNQ 272.5, ES / MES 70.25, GC / MGC 24.1 ...).
   VWAP and the bands also follow the candle that is still forming: the last short piece (slightly faded) moves with each trade, and the DD Band labels show those live values. Candles that have closed keep the values they had when they closed.
 - **Support / resistance** from swing highs and lows (merged when close together, labelled with how many times price turned there), and **trendlines** through the last two higher lows / lower highs (removed once broken).
-- **Opening gaps** (purple, Gaps button): the **6 PM open**, the **NWOG** (new week opening gap: Friday's last price to Sunday's 6 PM open, this week's and last week's) and the **NDOG** (new day opening gap: the previous session's last price to today's 6 PM open), drawn as shaded boxes with a line at each edge and, when the gap is wider than 8 ticks, a dotted line halfway. Worked out from your chart's own candles.
+- **Opening gaps** (purple, Gaps in the PropSim list): the **6 PM open**, the **NWOG** (new week opening gap: Friday's last price to Sunday's 6 PM open, this week's and last week's) and the **NDOG** (new day opening gap: the previous session's last price to today's 6 PM open), drawn as shaded boxes with a line at each edge and, when the gap is wider than 8 ticks, a dotted line halfway. Worked out from your chart's own candles.
 - **Daily file** (`daily/latest.json` in this repo, refreshed every 10 minutes): weekly / monthly levels, news times shaded on the chart, and the **recap box** with the day's research, next releases with a countdown and why the key levels matter. The box shows when the file was made (New York time) and warns if the file's previous-day high / low and your chart's differ by more than 8 ticks. The file's prices are NQ / MNQ, so its levels are only drawn on NQ and MNQ charts.
 - **Pasted levels:** type levels from the stream, e.g. `HP 26807.91, MHP 26684.28`.
 - **Alerts** with a sound when price comes within 8 ticks of a level (with its reason, if it has one).
 - Optional: daily pivots, session fib.
 
 Every feature can be switched on and off: checkboxes in the indicator settings, or the
-buttons the indicator adds to the chart toolbar (Levels, VARIS, S/R, Trend, Fib, Gaps, File,
-Recap, News, Paste). It only draws; it never places or changes orders.
+**PropSim ▾** button the indicator adds to the chart toolbar. Click it for a tick list (Levels,
+VARIS, S/R, Trend, Fib, Gaps, File, Recap, News, Paste); click a line to switch that part on or
+off. The list stays open, so you can change several, then click on the chart to close it. It is
+one small button so it fits on the toolbar even when two charts share the screen. The indicator
+only draws; it never places or changes orders.
 
-**Which line is which.** Orange lines (Levels button) are worked out from the candles loaded
-on your chart. Blue dashed lines (File button) come from the daily file in this repository.
+**Which line is which.** Orange lines (Levels in the list) are worked out from the candles loaded
+on your chart. Blue dashed lines (File in the list) come from the daily file in this repository.
 While Levels is on, the file's PD High / PD Low / PD Close are hidden so the same level isn't
 drawn twice. The two PD Close values usually differ a little: orange is the last trade on your
 chart before the 5 PM close, blue is the exchange settlement price (Yahoo's daily close).

@@ -112,7 +112,7 @@ namespace NinjaTrader.NinjaScript.Indicators
 		private bool renderErrorShown;
 
 		private NinjaTrader.Gui.Chart.Chart chartWindow;
-		private System.Windows.Controls.StackPanel buttonBar;
+		private System.Windows.Controls.Button menuButton;   // "PropSim" toolbar button with the show / hide list
 		#endregion
 
 		protected override void OnStateChange()
@@ -1173,6 +1173,8 @@ namespace NinjaTrader.NinjaScript.Indicators
 		#endregion
 
 		#region Chart buttons
+		// One small toolbar button ("PropSim") that opens a tick list of the parts to show, so it fits on
+		// the toolbar even on a half-width chart (a row of buttons was moved into the toolbar's overflow menu).
 		private void AddButtons()
 		{
 			ChartControl.Dispatcher.InvokeAsync(() =>
@@ -1180,44 +1182,64 @@ namespace NinjaTrader.NinjaScript.Indicators
 				try
 				{
 					chartWindow = Window.GetWindow(ChartControl.Parent) as NinjaTrader.Gui.Chart.Chart;
-					if (chartWindow == null || buttonBar != null) return;
-					buttonBar = new System.Windows.Controls.StackPanel { Orientation = System.Windows.Controls.Orientation.Horizontal };
-					AddToggle("Levels", () => ShowSessionLevels, v => ShowSessionLevels = v);
-					AddToggle("VARIS", () => ShowVarisBands, v => ShowVarisBands = v);
-					AddToggle("S/R", () => ShowSupportResistance, v => ShowSupportResistance = v);
-					AddToggle("Trend", () => ShowTrendlines, v => ShowTrendlines = v);
-					AddToggle("Fib", () => ShowFib, v => ShowFib = v);
-					AddToggle("Gaps", () => ShowGaps, v => ShowGaps = v);
-					AddToggle("File", () => ShowFileLevels, v => ShowFileLevels = v);
-					AddToggle("Recap", () => ShowRecap, v => ShowRecap = v);
-					AddToggle("News", () => ShowNews, v => ShowNews = v);
-					AddToggle("Paste", () => ShowPasteLevels, v => ShowPasteLevels = v);
-					chartWindow.MainMenu.Add(buttonBar);
+					if (chartWindow == null || menuButton != null) return;
+					System.Windows.Controls.ContextMenu menu = new System.Windows.Controls.ContextMenu();
+					List<Action> refresh = new List<Action>();
+					AddToggle(menu, refresh, "Levels", () => ShowSessionLevels, v => ShowSessionLevels = v);
+					AddToggle(menu, refresh, "VARIS", () => ShowVarisBands, v => ShowVarisBands = v);
+					AddToggle(menu, refresh, "S/R", () => ShowSupportResistance, v => ShowSupportResistance = v);
+					AddToggle(menu, refresh, "Trend", () => ShowTrendlines, v => ShowTrendlines = v);
+					AddToggle(menu, refresh, "Fib", () => ShowFib, v => ShowFib = v);
+					AddToggle(menu, refresh, "Gaps", () => ShowGaps, v => ShowGaps = v);
+					AddToggle(menu, refresh, "File", () => ShowFileLevels, v => ShowFileLevels = v);
+					AddToggle(menu, refresh, "Recap", () => ShowRecap, v => ShowRecap = v);
+					AddToggle(menu, refresh, "News", () => ShowNews, v => ShowNews = v);
+					AddToggle(menu, refresh, "Paste", () => ShowPasteLevels, v => ShowPasteLevels = v);
+					menu.Opened += (s, e) => { foreach (Action a in refresh) a(); };
+
+					System.Windows.Controls.Button b = new System.Windows.Controls.Button
+					{
+						Content = "PropSim \u25BE", Margin = new Thickness(2, 0, 2, 0), Padding = new Thickness(6, 1, 6, 1), FontSize = 11,
+						ToolTip = "Show / hide parts of PropSim Levels", ContextMenu = menu,
+					};
+					b.Click += (s, e) =>
+					{
+						menu.PlacementTarget = b;
+						menu.Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom;
+						menu.IsOpen = true;
+					};
+					menuButton = b;
+					chartWindow.MainMenu.Add(b);
 				}
-				catch (Exception e) { Print("PropSim Levels: chart buttons unavailable: " + e.Message); }
+				catch (Exception e) { Print("PropSim Levels: chart button unavailable: " + e.Message); }
 			});
 		}
 
-		private void AddToggle(string label, Func<bool> get, Action<bool> set)
+		// A ticked line in the list. The list stays open, so several parts can be switched in one go;
+		// a part that is off is also shown faded, in case the chart's style draws no tick.
+		private void AddToggle(System.Windows.Controls.ContextMenu menu, List<Action> refresh, string label, Func<bool> get, Action<bool> set)
 		{
-			System.Windows.Controls.Button b = new System.Windows.Controls.Button
-			{
-				Content = label, Margin = new Thickness(2, 0, 2, 0), Padding = new Thickness(6, 1, 6, 1), FontSize = 11,
-				ToolTip = "Show / hide " + label + " (PropSim Levels)",
-			};
-			Action look = () => { b.Opacity = get() ? 1.0 : 0.45; };
+			System.Windows.Controls.MenuItem item = new System.Windows.Controls.MenuItem { Header = label, IsCheckable = true, StaysOpenOnClick = true };
+			Action look = () => { item.IsChecked = get(); item.Opacity = get() ? 1.0 : 0.5; };
 			look();
-			b.Click += (s, e) => { set(!get()); look(); Redraw(); if (State != State.Realtime && ChartControl != null) ChartControl.InvalidateVisual(); };
-			buttonBar.Children.Add(b);
+			refresh.Add(look);
+			item.Click += (s, e) =>
+			{
+				set(item.IsChecked);   // a checkable item has already flipped its tick when Click arrives
+				look();
+				Redraw();
+				if (State != State.Realtime && ChartControl != null) ChartControl.InvalidateVisual();
+			};
+			menu.Items.Add(item);
 		}
 
 		private void RemoveButtons()
 		{
-			if (ChartControl == null || buttonBar == null || chartWindow == null) return;
-			System.Windows.Controls.StackPanel bar = buttonBar;
+			if (ChartControl == null || menuButton == null || chartWindow == null) return;
+			System.Windows.Controls.Button b = menuButton;
 			NinjaTrader.Gui.Chart.Chart win = chartWindow;
-			buttonBar = null;
-			ChartControl.Dispatcher.InvokeAsync(() => { try { win.MainMenu.Remove(bar); } catch { } });
+			menuButton = null;
+			ChartControl.Dispatcher.InvokeAsync(() => { try { win.MainMenu.Remove(b); } catch { } });
 		}
 		#endregion
 
@@ -1237,7 +1259,7 @@ namespace NinjaTrader.NinjaScript.Indicators
 		[Display(Name = "News shading", Order = 12, GroupName = "1. Features")] public bool ShowNews { get; set; }
 		[Display(Name = "Pasted levels", Order = 13, GroupName = "1. Features")] public bool ShowPasteLevels { get; set; }
 		[Display(Name = "Alerts near levels", Order = 14, GroupName = "1. Features")] public bool EnableAlerts { get; set; }
-		[Display(Name = "Chart toggle buttons", Order = 15, GroupName = "1. Features")] public bool ShowChartButtons { get; set; }
+		[Display(Name = "Chart toggle buttons", Description = "A \"PropSim\" button on the chart toolbar with a tick list to show / hide each part.", Order = 15, GroupName = "1. Features")] public bool ShowChartButtons { get; set; }
 		[Display(Name = "Opening gaps (NWOG / NDOG) and 6 PM open", Description = "NWOG: Friday's last price to Sunday's 6 PM open. NDOG: the previous session's last price to today's 6 PM open. Drawn from this chart's own candles.", Order = 16, GroupName = "1. Features")] public bool ShowGaps { get; set; }
 
 		// 2. VARIS: risk interval by product family
