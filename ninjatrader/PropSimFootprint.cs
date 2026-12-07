@@ -86,6 +86,7 @@ namespace NinjaTrader.NinjaScript.Indicators
 		// Rendering resources.
 		private SharpDX.DirectWrite.TextFormat fmtNormal, fmtBold;
 		private SharpDX.Direct2D1.Brush dxText, dxBuy, dxSell, dxPoc, dxProfile, dxDim, dxBack;
+		private System.Windows.Media.Color madeForBackground;   // chart background the brushes were made for
 		#endregion
 
 		protected override void OnStateChange()
@@ -111,6 +112,7 @@ namespace NinjaTrader.NinjaScript.Indicators
 				ShowPocInWick = true;
 				ShowStats = true;
 				ParticipationThreshold = 20000;
+				DimLowParticipation = true;
 
 				ImbalanceRatio = 4.0;
 				ImbalanceMinVolume = 10;
@@ -132,6 +134,8 @@ namespace NinjaTrader.NinjaScript.Indicators
 				MinColumnPixels = 26;
 				NumberFontSize = 10;
 				MaxStoredBars = 3000;
+				ThinCandles = true;
+				MatchChartColours = true;
 
 				TextBrush = Brushes.Gainsboro;
 				BuyBrush = Brushes.LimeGreen;
@@ -260,6 +264,8 @@ namespace NinjaTrader.NinjaScript.Indicators
 		#region Closed-candle analysis
 		protected override void OnBarUpdate()
 		{
+			// Thin candles: hide the chart's own (wide) candle; OnRender draws a thin one between the numbers.
+			if (ThinCandles) { BarBrush = Brushes.Transparent; CandleOutlineBrush = Brushes.Transparent; }
 			if (CurrentBar < 1 || !IsFirstTickOfBar) return;
 			int closed = CurrentBar - 1;
 			Foot f;
@@ -472,15 +478,55 @@ namespace NinjaTrader.NinjaScript.Indicators
 		#region Rendering
 		public override void OnRenderTargetChanged()
 		{
+			CreateBrushes();
+		}
+
+		// With "Match chart colours" on, numbers use the chart's own text colour and light buy / sell colours are
+		// darkened on a light background, so everything stays readable on a white or a black chart.
+		private void CreateBrushes()
+		{
 			DisposeBrushes();
 			if (RenderTarget == null) return;
-			dxText = TextBrush.ToDxBrush(RenderTarget);
-			dxBuy = BuyBrush.ToDxBrush(RenderTarget);
-			dxSell = SellBrush.ToDxBrush(RenderTarget);
+			System.Windows.Media.Brush text = TextBrush, buy = BuyBrush, sell = SellBrush;
+			bool light = false;
+			madeForBackground = ChartBackgroundColor();
+			if (MatchChartColours && ChartControl != null)
+			{
+				light = Luma(madeForBackground) > 0.5;
+				if (ChartControl.Properties.ChartText != null) text = ChartControl.Properties.ChartText;
+				if (light) { buy = Darken(BuyBrush); sell = Darken(SellBrush); }
+			}
+			dxText = text.ToDxBrush(RenderTarget);
+			dxBuy = buy.ToDxBrush(RenderTarget);
+			dxSell = sell.ToDxBrush(RenderTarget);
 			dxPoc = PocBrush.ToDxBrush(RenderTarget);
 			dxProfile = ProfileBrush.ToDxBrush(RenderTarget);
 			dxDim = Brushes.Gray.ToDxBrush(RenderTarget);
-			dxBack = Brushes.Black.ToDxBrush(RenderTarget);
+			dxBack = (light ? Brushes.Gainsboro : Brushes.Black).ToDxBrush(RenderTarget);
+		}
+
+		private System.Windows.Media.Color ChartBackgroundColor()
+		{
+			if (ChartControl == null) return System.Windows.Media.Colors.Black;
+			System.Windows.Media.SolidColorBrush b = ChartControl.Properties.ChartBackground as System.Windows.Media.SolidColorBrush;
+			return b != null ? b.Color : System.Windows.Media.Colors.Black;
+		}
+
+		private static double Luma(System.Windows.Media.Color c)
+		{
+			return (0.2126 * c.R + 0.7152 * c.G + 0.0722 * c.B) / 255.0;
+		}
+
+		// A darker copy of a light colour (e.g. LimeGreen) for use on a white background.
+		private static System.Windows.Media.Brush Darken(System.Windows.Media.Brush brush)
+		{
+			System.Windows.Media.SolidColorBrush s = brush as System.Windows.Media.SolidColorBrush;
+			if (s == null || Luma(s.Color) < 0.45) return brush;
+			System.Windows.Media.Color c = s.Color;
+			System.Windows.Media.SolidColorBrush d = new System.Windows.Media.SolidColorBrush(
+				System.Windows.Media.Color.FromArgb(c.A, (byte)(c.R * 0.62), (byte)(c.G * 0.62), (byte)(c.B * 0.62)));
+			d.Freeze();
+			return d;
 		}
 
 		private void DisposeBrushes()
@@ -493,7 +539,9 @@ namespace NinjaTrader.NinjaScript.Indicators
 		protected override void OnRender(ChartControl chartControl, ChartScale chartScale)
 		{
 			base.OnRender(chartControl, chartScale);
-			if (RenderTarget == null || ChartBars == null || dxText == null || fmtNormal == null || rowSize <= 0) return;
+			if (RenderTarget == null || ChartBars == null || fmtNormal == null || rowSize <= 0) return;
+			if (dxText == null || (MatchChartColours && ChartBackgroundColor() != madeForBackground)) CreateBrushes();
+			if (dxText == null) return;
 
 			float barDist = (float)chartControl.Properties.BarDistance;
 			float colW = barDist * 0.45f;                  // bid column left of the candle, ask column right
@@ -514,7 +562,11 @@ namespace NinjaTrader.NinjaScript.Indicators
 				for (int idx = from; idx <= ChartBars.ToIndex; idx++)
 				{
 					Foot f;
-					if (!foots.TryGetValue(idx, out f) || f.Rows.Count == 0) continue;
+					if (!foots.TryGetValue(idx, out f) || f.Rows.Count == 0)
+					{
+						if (ThinCandles && idx >= ChartBars.FromIndex) DrawThinCandle(idx, chartScale, chartControl.GetXByBarIndex(ChartBars, idx), gap, statsTop);
+						continue;
+					}
 					if (f.Final && UseTickRule(f) != f.AnalysedTick) Finalise(f, idx);   // classification decided after it closed
 					bool tick = f.Final ? f.AnalysedTick : UseTickRule(f);
 					if (tick) anyTickRule = true; else anyQuotes = true;
@@ -530,7 +582,7 @@ namespace NinjaTrader.NinjaScript.Indicators
 					long poc = f.Final ? f.PocKey : PocOf(f);
 					long maxRow = 1;
 					foreach (Row r in f.Rows.Values) maxRow = Math.Max(maxRow, r.BidQ + r.AskQ);
-					float opacity = lowPart ? 0.45f : 1f;
+					float opacity = lowPart && DimLowParticipation ? 0.6f : 1f;
 
 					foreach (KeyValuePair<long, Row> kv in f.Rows)
 					{
@@ -565,6 +617,8 @@ namespace NinjaTrader.NinjaScript.Indicators
 							DrawCell(s, new SharpDX.RectangleF(x - colW - gap, yTop, colW * 2 + gap * 2, h), buyImb || sellImb, d > 0 ? dxBuy : d < 0 ? dxSell : dxText, SharpDX.DirectWrite.TextAlignment.Center, opacity);
 						}
 					}
+
+					if (ThinCandles) DrawThinCandle(idx, chartScale, x, gap, statsTop);
 
 					// POC outside the candle body (in a wick): a sign of absorption at that end.
 					if (ShowPocInWick && f.Final && poc != long.MinValue)
@@ -613,6 +667,21 @@ namespace NinjaTrader.NinjaScript.Indicators
 				ny += lineH;
 			}
 			RenderTarget.AntialiasMode = oldAa;
+		}
+
+		// A thin candle (wick and narrow body) in the gap between the bid and ask columns, so it never covers the numbers.
+		private void DrawThinCandle(int idx, ChartScale chartScale, float x, float gap, float statsTop)
+		{
+			double o = Bars.GetOpen(idx), hi = Bars.GetHigh(idx), lo = Bars.GetLow(idx), c = Bars.GetClose(idx);
+			float yHigh = chartScale.GetYByValue(hi);
+			if (yHigh >= statsTop) return;
+			float yLow = Math.Min(statsTop, (float)chartScale.GetYByValue(lo));
+			SharpDX.Direct2D1.Brush b = c > o ? dxBuy : c < o ? dxSell : dxText;
+			RenderTarget.DrawLine(new SharpDX.Vector2(x, yHigh), new SharpDX.Vector2(x, yLow), b, 1f);
+			float yTop = chartScale.GetYByValue(Math.Max(o, c));
+			float yBot = Math.Min(statsTop, (float)chartScale.GetYByValue(Math.Min(o, c)));
+			float w = Math.Max(3f, gap * 2f - 2f);
+			RenderTarget.FillRectangle(new SharpDX.RectangleF(x - w / 2f, yTop, w, Math.Max(1f, yBot - yTop)), b);
 		}
 
 		// Three or more imbalances in a row on one side: shaded and extended to the right.
@@ -678,8 +747,11 @@ namespace NinjaTrader.NinjaScript.Indicators
 		public bool ShowStats { get; set; }
 
 		[Range(0, int.MaxValue)]
-		[Display(Name = "Participation threshold (contracts per candle, 0 = off)", Description = "Candles with less volume are greyed out and give no entry signal. Chris Creamer: about 20,000 per 5-minute MNQ candle.", Order = 8, GroupName = "1. Footprint")]
+		[Display(Name = "Participation threshold (contracts per candle, 0 = off)", Description = "Candles with less volume give no entry signal (and are greyed out if the setting below is on). Chris Creamer: about 20,000 per 5-minute MNQ candle.", Order = 8, GroupName = "1. Footprint")]
 		public int ParticipationThreshold { get; set; }
+
+		[Display(Name = "Grey out low-participation candles", Description = "Fade the numbers of candles under the participation threshold.", Order = 9, GroupName = "1. Footprint")]
+		public bool DimLowParticipation { get; set; }
 
 		[Range(1.01, 100)]
 		[Display(Name = "Imbalance ratio (4 = 400%)", Order = 1, GroupName = "2. Imbalances (bold numbers)")]
@@ -747,6 +819,12 @@ namespace NinjaTrader.NinjaScript.Indicators
 		[Range(100, 100000)]
 		[Display(Name = "Candles kept in memory", Order = 4, GroupName = "4. Display")]
 		public int MaxStoredBars { get; set; }
+
+		[Display(Name = "Thin candles", Description = "Hide the chart's own candle and draw a thin one between the bid and ask numbers, so it never covers them. Off: the chart's normal candles.", Order = 5, GroupName = "4. Display")]
+		public bool ThinCandles { get; set; }
+
+		[Display(Name = "Match chart colours", Description = "On: numbers use the chart's text colour, and light buy / sell colours are darkened on a light background, so they read on a white or a black chart. Off: the colours below exactly.", Order = 0, GroupName = "5. Colours")]
+		public bool MatchChartColours { get; set; }
 
 		[XmlIgnore]
 		[Display(Name = "Numbers", Order = 1, GroupName = "5. Colours")]

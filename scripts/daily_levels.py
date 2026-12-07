@@ -5,8 +5,10 @@ Runs after the CME close (GitHub Actions, see .github/workflows/daily-levels.yml
 and writes daily/latest.json plus a dated copy. Standard library only.
 
 Data (both checked to allow automated access, Nov 2026):
-  * Yahoo Finance chart API, NQ=F: CME E-mini Nasdaq-100 futures, daily bars.
-    MNQ trades at exactly the same price as NQ, so levels apply to MNQ as is.
+  * Yahoo Finance chart API, MNQ=F: CME Micro E-mini Nasdaq-100 futures, daily
+    bars (NQ=F if MNQ=F cannot be fetched). MNQ and NQ track each other but their
+    highs and lows can differ by a few ticks, so MNQ is used to match MNQ charts.
+    Yahoo's daily close for futures is the exchange settlement price.
   * ForexFactory weekly calendar feed (nfs.faireconomy.media): event times,
     impact, forecast and previous values.
 Not used: CME's website (its terms prohibit scraping) and CBOE (blocks scripts),
@@ -38,8 +40,10 @@ def get_json(url):
         return json.loads(r.read().decode("utf-8"))
 
 
-def daily_bars(symbol="NQ=F", rng="6mo"):
-    """Daily bars dated by their trading day (Yahoo dates futures bars at midnight New York)."""
+def daily_bars(symbol="MNQ=F", rng="6mo"):
+    """Daily bars dated by their trading day. Yahoo stamps finished futures bars at midnight
+    New York, but the bar still forming carries a time from the session in progress
+    (Sunday evening, for example), so the stamp `ts` is kept to tell the two apart."""
     d = get_json(f"https://query1.finance.yahoo.com/v8/finance/chart/{symbol}?range={rng}&interval=1d")
     res = d["chart"]["result"][0]
     q = res["indicators"]["quote"][0]
@@ -47,7 +51,7 @@ def daily_bars(symbol="NQ=F", rng="6mo"):
     for t, o, h, l, c in zip(res["timestamp"], q["open"], q["high"], q["low"], q["close"]):
         if None in (o, h, l, c):
             continue
-        bars.append({"date": dt.datetime.fromtimestamp(t, NY).date(), "o": o, "h": h, "l": l, "c": c})
+        bars.append({"ts": t, "date": dt.datetime.fromtimestamp(t, NY).date(), "o": o, "h": h, "l": l, "c": c})
     return bars
 
 
@@ -65,15 +69,35 @@ def fmt_day(d):
     return d.strftime("%a %d %b")
 
 
+def session_start(session_day):
+    """6 PM New York on the evening before the trading day (Sunday evening for Monday)."""
+    return dt.datetime.combine(session_day - dt.timedelta(days=1), dt.time(18, 0), NY)
+
+
+def finished_bars(bars, session_day):
+    """Bars of trading days that ended before `session_day` began. A bar stamped at or after
+    the 6 PM start is the current session still forming, whatever date the stamp shows."""
+    start = session_start(session_day).timestamp()
+    done, seen = [], set()
+    for b in bars:
+        if b["date"] >= session_day or b["ts"] >= start or b["date"] in seen:
+            continue
+        seen.add(b["date"])
+        done.append(b)
+    return done
+
+
 def levels_from(bars, session_day):
-    done = [b for b in bars if b["date"] < session_day]
+    done = finished_bars(bars, session_day)
     if len(done) < 25:
         raise SystemExit("not enough daily history")
     pd_ = done[-1]
+    if pd_["date"].weekday() >= 5:
+        raise SystemExit(f"previous trading day came out as {fmt_day(pd_['date'])}, a weekend; not writing levels")
     out = [
         {"price": pd_["h"], "label": "PD High", "kind": "resistance", "why": f"Previous trading day's high ({fmt_day(pd_['date'])})."},
         {"price": pd_["l"], "label": "PD Low", "kind": "support", "why": f"Previous trading day's low ({fmt_day(pd_['date'])})."},
-        {"price": pd_["c"], "label": "PD Close", "kind": "reference", "why": f"Previous trading day's settlement-time close ({fmt_day(pd_['date'])})."},
+        {"price": pd_["c"], "label": "PD Close", "kind": "reference", "why": f"Previous trading day's settlement price, Yahoo's daily close ({fmt_day(pd_['date'])}). A chart's last trade at 5 PM can differ."},
     ]
     # Previous full week (Mon-Fri) and the week so far.
     week_start = session_day - dt.timedelta(days=session_day.weekday())
@@ -138,7 +162,7 @@ def ri_estimate(done):
         "method": "price x stdev(20 daily log returns) x calibration factor",
         "factor": round(factor, 4),
         "calibratedOn": len(ratios),
-        "note": "Estimate, not the trader's number. The manual value is the last one he showed.",
+        "note": "Estimate, not the trader's number. The manual value is the last one the trader showed.",
     }
 
 
@@ -178,13 +202,21 @@ def events(session_day):
 def main():
     now = dt.datetime.now(NY)
     session_day = next_trading_day(now)
-    bars = daily_bars()
+    try:
+        symbol = "MNQ=F"
+        bars = daily_bars(symbol)
+        source = "Yahoo Finance MNQ=F daily bars (CME Micro E-mini Nasdaq-100 futures)"
+    except Exception as e:  # fall back to the full-size contract, and say so
+        print(f"MNQ=F failed ({e}); using NQ=F")
+        symbol = "NQ=F"
+        bars = daily_bars(symbol)
+        source = "Yahoo Finance NQ=F daily bars (CME E-mini Nasdaq-100; MNQ highs and lows can differ by a few ticks)"
     done, lvls = levels_from(bars, session_day)
-    start = dt.datetime.combine(session_day - dt.timedelta(days=1), dt.time(18, 0), NY)
+    start = session_start(session_day)
     doc = {
         "version": 1,
         "market": "MNQ",
-        "priceSource": "Yahoo Finance NQ=F daily bars (CME E-mini Nasdaq-100 futures; MNQ has the same price)",
+        "priceSource": source,
         "generatedAt": now.isoformat(timespec="seconds"),
         "session": {"tradingDay": session_day.isoformat(), "start": start.isoformat(), "end": (start + dt.timedelta(hours=23)).isoformat()},
         "levels": lvls,

@@ -79,6 +79,9 @@ namespace NinjaTrader.NinjaScript.Indicators
 
 		private HashSet<string> drawnPrev = new HashSet<string>();
 		private HashSet<string> drawnNow = new HashSet<string>();
+		// One label per price: levels on the same price share it ("PD Low / Prev Week Low") instead of printing on top of each other.
+		private class LabelSlot { public string Tag; public string Labels; public double Price; public Brush Brush; }
+		private Dictionary<long, LabelSlot> labelsAt = new Dictionary<long, LabelSlot>();
 		private Brush[] origPlotBrushes;
 		private SimpleFont labelFont, recapFont;
 
@@ -382,14 +385,31 @@ namespace NinjaTrader.NinjaScript.Indicators
 			string tag = "PSL_" + key;
 			Draw.Ray(this, tag, false, startAgo, price, 0, price, brush, dash, 1);
 			Track(tag);
-			string text = label + "  " + Instrument.MasterInstrument.FormatPrice(price);
-			Draw.Text(this, tag + "_t", false, text, 0, price, 7, brush, labelFont, TextAlignment.Left, Brushes.Transparent, Brushes.Transparent, 0);
-			Track(tag + "_t");
+			long slot = (long)Math.Round(price / (TickSize > 0 ? TickSize : 0.01));
+			LabelSlot same;
+			if (labelsAt.TryGetValue(slot, out same))
+			{
+				// Already a label at this price: add this name to it rather than drawing a second label over it.
+				if (Array.IndexOf(same.Labels.Split(new[] { " / " }, StringSplitOptions.None), label) < 0) same.Labels += " / " + label;
+				DrawLabel(same);
+				return;
+			}
+			same = new LabelSlot { Tag = tag + "_t", Labels = label, Price = price, Brush = brush };
+			labelsAt[slot] = same;
+			DrawLabel(same);
+			Track(same.Tag);
+		}
+
+		private void DrawLabel(LabelSlot l)
+		{
+			string text = l.Labels + "  " + Instrument.MasterInstrument.FormatPrice(l.Price);
+			Draw.Text(this, l.Tag, false, text, 0, l.Price, 7, l.Brush, labelFont, TextAlignment.Left, Brushes.Transparent, Brushes.Transparent, 0);
 		}
 
 		private void DrawAll()
 		{
 			drawnNow = new HashSet<string>();
+			labelsAt = new Dictionary<long, LabelSlot>();
 			int start = Math.Max(0, sessionStartBar);
 			FileData f = fileData;
 			List<Lvl> alertables = new List<Lvl>();

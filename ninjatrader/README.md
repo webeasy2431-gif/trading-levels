@@ -25,6 +25,13 @@ Every feature can be switched on and off: checkboxes in the indicator settings, 
 buttons the indicator adds to the chart toolbar (Levels, VARIS, S/R, Trend, Fib, File,
 Recap, News, Paste). It only draws; it never places or changes orders.
 
+**Which line is which.** Orange lines (Levels button) are worked out from the candles loaded
+on your chart. Blue dashed lines (File button) come from the daily file in this repository.
+While Levels is on, the file's PD High / PD Low / PD Close are hidden so the same level isn't
+drawn twice. The two PD Close values usually differ a little: orange is the last trade on your
+chart before the 5 PM close, blue is the exchange settlement price (Yahoo's daily close).
+When two levels land on the same price they share one label, e.g. "PD Low / Prev Week Low".
+
 ## Install
 
 1. Download `PropSimLevels.cs` from this folder (open it on GitHub, then the download
@@ -98,9 +105,11 @@ GEX, value areas); use PropSim Levels for the levels.
    - Without Tick Replay the footprint starts from the moment the chart loads; the first
      candle is marked `*` because part of it is missing.
 3. **Make room for the numbers:** widen the candles (drag the time axis at the bottom, or
-   raise **Bar distance** in the chart properties to about 120-160) and make the candle
-   **Bar width** small (1-3) in Data Series, so each candle is a thin line with numbers either
-   side. Numbers appear once rows are tall enough; until then a note says to zoom in.
+   raise **Bar distance** in the chart properties to about 120-160). The indicator hides
+   NinjaTrader's wide candles and draws a thin one in the middle, with the numbers either side
+   (setting *Thin candles*). Numbers appear once rows are tall enough; until then a note says
+   to zoom in. White and dark chart backgrounds both work: the numbers use the chart's text
+   colour, and greens and reds are darkened on a light background (setting *Match chart colours*).
 4. Right-click the chart -> **Indicators** -> **PropSim Footprint** -> Add -> OK.
 
 ## How it decides who was aggressive
@@ -117,14 +126,15 @@ GEX, value areas); use PropSim Levels for the levels.
 ## Settings
 
 - **1. Footprint:** Bid x Ask or delta ladder, ticks per row, aggressor method, profile
-  shading, POC, POC-in-wick marker, delta / volume strip, participation threshold (20,000).
+  shading, POC, POC-in-wick marker, delta / volume strip, participation threshold (20,000),
+  grey out low-participation candles (on / off).
 - **2. Imbalances:** ratio (4 = 400%), minimum volume (10), diagonal or same-row comparison,
   stacked imbalance zones (3+ bold rows in a row, extended to the right).
 - **3. Creamer entry sequence:** markers on / off, how far back a "new low" looks (6 candles),
   reset after 12 candles, bold rows needed for a flip (2), retest zone (40 ticks = 10 points),
   break tolerance (4 ticks), trail guide, alert on the second flip.
 - **4. Display / 5. Colours:** minimum row height and column width for numbers, font size,
-  memory, colours.
+  thin candles, memory, match chart colours (white or dark background), colours.
 
 ## Notes
 

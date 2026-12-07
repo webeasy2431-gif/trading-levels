@@ -24,15 +24,17 @@ New York.
 | Field | Meaning |
 |---|---|
 | `session` | The trading day the file is for, with its start and end times. |
-| `levels` | Previous day high / low / close, previous week and this week's high / low, previous month high / low. NQ futures prices, which are also MNQ prices. Each has `label`, `kind` (support / resistance / reference) and `why`. |
+| `levels` | Previous day high / low / close, previous week and this week's high / low, previous month high / low. MNQ futures prices (NQ highs and lows can differ by a few ticks). Each has `label`, `kind` (support / resistance / reference) and `why`. |
 | `atr14` | Average daily true range over 14 days, in points. |
-| `riskInterval` | The trader's last VARIS risk interval for NQ / MNQ (`manual`) and our estimate (`estimate`), calibrated to his past values in `ri_history.csv`. |
+| `riskInterval` | The trader's last VARIS risk interval for NQ / MNQ (`manual`) and our estimate (`estimate`), calibrated to the trader's past values in `ri_history.csv`. |
 | `events` | High-impact releases (plus medium-impact US ones and US holidays) from the session start through the next 7 days, in New York time, with forecast and previous values. `inSession` marks the ones inside this trading day. |
 | `recap` | Filled in by the daily research run. |
 
 ## Data sources
 
-- Yahoo Finance chart API, `NQ=F` daily bars (CME futures).
+- Yahoo Finance chart API, `MNQ=F` daily bars (CME Micro E-mini Nasdaq-100 futures), with `NQ=F`
+  as a fallback. Yahoo's daily close for futures is the settlement price. The bar of the session
+  still in progress is left out, so the previous day is always a finished trading day.
 - ForexFactory weekly calendar feed (`nfs.faireconomy.media`).
 - Not used: CME Group's website (its terms prohibit scraping) and CBOE (blocks scripts).
   So options-based "hedge pressure" levels are entered by hand in the indicator.
