@@ -201,12 +201,15 @@ it is not a copy of anyone else's indicator.
   very high; the same candle range made slowly over the whole minute scores low.
 - **Bar colour = who pushed** during that fastest stretch, from the aggressive trades:
   **green = buyers** (trades at the ask), **red = sellers** (trades at the bid), **gold = about
-  even** (neither side had 60% of the aggressive volume). Grey = normal speed, dark grey = quiet.
+  even** (neither side had 60% of the aggressive volume). **Full colour = fast (2x or more),
+  muted colour = medium (1.4x to 2x)**. Grey = normal speed, dark grey = quiet.
 - **Pace (blue line):** contracts traded in the busiest 5 seconds, compared with normal the
   same way (1 = normal).
 - **Lines:** Fast (2x, orange dashes), Normal (1x) and Quiet (0.7x).
-- **Candles on the price chart:** fast candles take the bar colour (green / red / gold), so they
-  jump out; closed quiet candles are dimmed. Normal candles keep your chart's own colours.
+- **Candles on the price chart:** fast and medium candles take the bar colour (green / red /
+  gold, muted for medium), normal candles turn grey so the coloured ones jump out, and closed
+  quiet candles are dimmed. Turn off *Grey normal candles* to keep your chart's own colours for
+  normal candles. Candles without a reading keep the chart's colours.
 - **Chop shading:** grey shading where the last 15 candles went back and forth and ended up
   close to where they started: the net move is under 30% of the distance travelled close to
   close. The readout says how far price travelled and how far it actually got.
@@ -238,10 +241,15 @@ shading marks the back-and-forth stretches to stand aside from.
 
 ## Settings
 
-- **1. Velocity:** burst window (5 seconds), normal = median of the last N candles (20), fast at
-  (2x), quiet below (0.7x), buyers / sellers by (Auto: bid/ask at each trade, tick rule where
+- **1. Velocity:** burst window (5 seconds), normal = median of the last N candles (20), medium
+  at (1.4x), fast at (2x), quiet below (0.7x), buyers / sellers by (Auto: bid/ask at each trade, tick rule where
   the history has no real bid/ask), one side needs (60% of the aggressive volume).
-- **2. Candles:** colour fast candles, dim quiet candles (both on).
+- **2. Candles:** colour fast (and medium) candles, dim quiet candles, grey normal candles (all
+  on), medium colour strength (55%).
+
+More or fewer coloured candles: lower **Medium at** (e.g. 1.3) to colour more, raise it to
+colour fewer; **Fast at** does the same for the full colours. A shorter **burst window** (e.g. 3
+seconds) reacts more to short sharp spikes.
 - **3. Chop:** on / off, candles to look back (15), net move under (30%), shading on the whole
   chart too (off: only in the panel), shading opacity (25%).
 - **4. Readout and alerts:** readout on / off, alert on / off, alert at (3x), sound file.

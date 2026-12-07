@@ -6,7 +6,9 @@
 //     buyers, red = aggressive sellers, gold = about even. Grey = normal speed, dark grey = quiet.
 //   * Pace (line in the panel): contracts traded in the busiest 5 seconds, compared with normal the
 //     same way.
-//   * Fast candles are coloured on the price chart (buyers green, sellers red) and quiet ones dimmed.
+//   * Fast candles are coloured on the price chart (buyers green, sellers red), a bit-fast ones
+//     (medium, 1.4x) in a muted green / red, and quiet ones dimmed. Normal candles turn grey so the
+//     coloured ones stand out (setting; off = the chart's own colours).
 //   * Chop: grey shading where the last 15 candles went back and forth and ended up close to where
 //     they started (net move under 30% of the distance travelled close to close).
 //   * A readout in the panel, and an optional alert when a candle turns fast.
@@ -83,7 +85,7 @@ namespace NinjaTrader.NinjaScript.Indicators
 		private long histTrades, histFakeQuoteTrades; // whole-chart check of the historical bid/ask
 		private int alertedBar = -1;
 		private string lastReadout, chopText;
-		private Brush chopFill;
+		private Brush chopFill, midBuy, midSell, midMixed;
 		private SimpleFont readoutFont;
 		#endregion
 
@@ -104,6 +106,7 @@ namespace NinjaTrader.NinjaScript.Indicators
 
 				BurstSeconds = 5;
 				NormalCandles = 20;
+				MediumLevel = 1.4;
 				FastLevel = 2.0;
 				QuietLevel = 0.7;
 				Aggressor = PsvAggressor.Auto;
@@ -111,6 +114,8 @@ namespace NinjaTrader.NinjaScript.Indicators
 
 				ColourFastCandles = true;
 				DimQuietCandles = true;
+				GreyNormalCandles = true;
+				MediumStrength = 55;
 
 				ShowChop = true;
 				ChopCandles = 15;
@@ -145,6 +150,9 @@ namespace NinjaTrader.NinjaScript.Indicators
 				Lines[0].Value = FastLevel;
 				Lines[2].Value = QuietLevel;
 				chopFill = MakeFill(ChopBrush, ChopOpacity);
+				midBuy = Muted(BuyBrush, MediumStrength);
+				midSell = Muted(SellBrush, MediumStrength);
+				midMixed = Muted(MixedBrush, MediumStrength);
 				readoutFont = new SimpleFont("Arial", 11);
 			}
 		}
@@ -156,6 +164,24 @@ namespace NinjaTrader.NinjaScript.Indicators
 			b.Opacity = Math.Max(0, Math.Min(100, opacityPercent)) / 100.0;
 			b.Freeze();
 			return b;
+		}
+
+		// A muted version of a colour for medium candles: the colour mixed with mid grey, so it reads on
+		// dark and white charts alike. strengthPercent 100 = the full colour.
+		private static Brush Muted(Brush brush, int strengthPercent)
+		{
+			SolidColorBrush sc = brush as SolidColorBrush;
+			if (sc == null) return brush;
+			double k = Math.Max(0, Math.Min(100, strengthPercent)) / 100.0;
+			Color c = sc.Color;
+			Brush b = new SolidColorBrush(Color.FromArgb(c.A, Mix(c.R, k), Mix(c.G, k), Mix(c.B, k)));
+			b.Freeze();
+			return b;
+		}
+
+		private static byte Mix(byte v, double k)
+		{
+			return (byte)Math.Round(128 + (v - 128) * k);
 		}
 
 		#region Collecting trades
@@ -368,7 +394,9 @@ namespace NinjaTrader.NinjaScript.Indicators
 		{
 			Brush b = null;
 			if (ColourFastCandles && v >= FastLevel) b = SideBrush(side);
+			else if (ColourFastCandles && v >= MediumLevel) b = MutedSideBrush(side);
 			else if (closed && DimQuietCandles && v < QuietLevel) b = QuietBrush;
+			else if (GreyNormalCandles) b = NormalBrush;
 			if (b == null) return;
 			BarBrushes[barsAgo] = b;
 			CandleOutlineBrushes[barsAgo] = b;
@@ -377,6 +405,7 @@ namespace NinjaTrader.NinjaScript.Indicators
 		private Brush VelocityBrush(double v, int side)
 		{
 			if (v >= FastLevel) return SideBrush(side);
+			if (v >= MediumLevel) return MutedSideBrush(side);
 			if (v < QuietLevel) return QuietBrush;
 			return NormalBrush;
 		}
@@ -384,6 +413,11 @@ namespace NinjaTrader.NinjaScript.Indicators
 		private Brush SideBrush(int side)
 		{
 			return side > 0 ? BuyBrush : side < 0 ? SellBrush : MixedBrush;
+		}
+
+		private Brush MutedSideBrush(int side)
+		{
+			return side > 0 ? midBuy : side < 0 ? midSell : midMixed;
 		}
 
 		private void Remember(List<double> list, double value)
@@ -461,25 +495,36 @@ namespace NinjaTrader.NinjaScript.Indicators
 		public int NormalCandles { get; set; }
 
 		[Range(1.0, 50.0)]
-		[Display(Name = "Fast at (x normal)", Description = "A candle at or above this many times normal speed counts as fast: coloured bar and candle.", Order = 3, GroupName = "1. Velocity")]
+		[Display(Name = "Medium at (x normal)", Description = "A candle at or above this many times normal speed (but under Fast) counts as a bit fast: muted green / red bar and candle. Lower it to see more coloured candles; set it at or above Fast to switch the medium colours off.", Order = 3, GroupName = "1. Velocity")]
+		public double MediumLevel { get; set; }
+
+		[Range(1.0, 50.0)]
+		[Display(Name = "Fast at (x normal)", Description = "A candle at or above this many times normal speed counts as fast: full-colour bar and candle.", Order = 4, GroupName = "1. Velocity")]
 		public double FastLevel { get; set; }
 
 		[Range(0.0, 1.0)]
-		[Display(Name = "Quiet below (x normal)", Description = "A closed candle below this many times normal speed counts as quiet: dark bar, dimmed candle.", Order = 4, GroupName = "1. Velocity")]
+		[Display(Name = "Quiet below (x normal)", Description = "A closed candle below this many times normal speed counts as quiet: dark bar, dimmed candle.", Order = 5, GroupName = "1. Velocity")]
 		public double QuietLevel { get; set; }
 
-		[Display(Name = "Buyers / sellers by", Description = "Auto: bid/ask at each trade, or the tick rule where the data has no real bid/ask. BidAsk / TickRule force one method.", Order = 5, GroupName = "1. Velocity")]
+		[Display(Name = "Buyers / sellers by", Description = "Auto: bid/ask at each trade, or the tick rule where the data has no real bid/ask. BidAsk / TickRule force one method.", Order = 6, GroupName = "1. Velocity")]
 		public PsvAggressor Aggressor { get; set; }
 
 		[Range(51, 100)]
-		[Display(Name = "One side needs (% of aggressive volume)", Description = "In the fastest stretch, buyers (or sellers) need at least this share of the aggressive volume to count as the side that pushed. Otherwise: about even (gold).", Order = 6, GroupName = "1. Velocity")]
+		[Display(Name = "One side needs (% of aggressive volume)", Description = "In the fastest stretch, buyers (or sellers) need at least this share of the aggressive volume to count as the side that pushed. Otherwise: about even (gold).", Order = 7, GroupName = "1. Velocity")]
 		public int OneSidedPercent { get; set; }
 
-		[Display(Name = "Colour fast candles", Description = "Colour fast candles on the price chart: buyers green, sellers red, about even gold. Turn off on a chart where another indicator colours the candles (e.g. PropSim Footprint's thin candles).", Order = 1, GroupName = "2. Candles")]
+		[Display(Name = "Colour fast candles", Description = "Colour fast and medium candles on the price chart: buyers green, sellers red, about even gold (muted for medium). Turn off on a chart where another indicator colours the candles (e.g. PropSim Footprint's thin candles).", Order = 1, GroupName = "2. Candles")]
 		public bool ColourFastCandles { get; set; }
 
 		[Display(Name = "Dim quiet candles", Description = "Dim closed candles that were quieter than normal.", Order = 2, GroupName = "2. Candles")]
 		public bool DimQuietCandles { get; set; }
+
+		[Display(Name = "Grey normal candles", Description = "Paint normal-speed candles grey, so only the fast and medium ones are coloured. Off: normal candles keep your chart's own colours. Candles without a reading (before Tick Replay data or the first 10 candles) always keep the chart's colours.", Order = 3, GroupName = "2. Candles")]
+		public bool GreyNormalCandles { get; set; }
+
+		[Range(10, 100)]
+		[Display(Name = "Medium: colour strength (%)", Description = "How strong the muted colour of medium candles is: 100 = the full colour, lower = closer to grey.", Order = 4, GroupName = "2. Candles")]
+		public int MediumStrength { get; set; }
 
 		[Display(Name = "Show chop", Description = "Shade candles where price went back and forth and ended up close to where it started.", Order = 1, GroupName = "3. Chop")]
 		public bool ShowChop { get; set; }
@@ -518,7 +563,7 @@ namespace NinjaTrader.NinjaScript.Indicators
 		[Browsable(false)] public string SellBrushSerialize { get { return Serialize.BrushToString(SellBrush); } set { SellBrush = Serialize.StringToBrush(value); } }
 		[XmlIgnore][Display(Name = "About even", Order = 3, GroupName = "5. Colours")] public Brush MixedBrush { get; set; }
 		[Browsable(false)] public string MixedBrushSerialize { get { return Serialize.BrushToString(MixedBrush); } set { MixedBrush = Serialize.StringToBrush(value); } }
-		[XmlIgnore][Display(Name = "Normal speed bar", Order = 4, GroupName = "5. Colours")] public Brush NormalBrush { get; set; }
+		[XmlIgnore][Display(Name = "Normal speed (bar and grey candle)", Order = 4, GroupName = "5. Colours")] public Brush NormalBrush { get; set; }
 		[Browsable(false)] public string NormalBrushSerialize { get { return Serialize.BrushToString(NormalBrush); } set { NormalBrush = Serialize.StringToBrush(value); } }
 		[XmlIgnore][Display(Name = "Quiet (bar and dimmed candle)", Order = 5, GroupName = "5. Colours")] public Brush QuietBrush { get; set; }
 		[Browsable(false)] public string QuietBrushSerialize { get { return Serialize.BrushToString(QuietBrush); } set { QuietBrush = Serialize.StringToBrush(value); } }
