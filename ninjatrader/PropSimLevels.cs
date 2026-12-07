@@ -1,7 +1,8 @@
 // PropSim Levels for NinjaTrader 8
 // Session levels (incl. Asia), session VWAP with VARIS-style bands, pivots,
-// swing support / resistance, trendlines, session fib, the daily levels file
-// (levels with reasons, recap box, news times, alerts) and pasted levels.
+// swing support / resistance, trendlines, session fib, opening gaps (NWOG / NDOG),
+// the daily levels file (levels with reasons, recap box, news times, alerts) and
+// pasted levels. Labels sit in a column to the right of the last candle.
 // Every feature can be switched on and off (settings or chart buttons).
 // Drawing only: this indicator never places, changes or cancels orders.
 //
@@ -56,6 +57,17 @@ namespace NinjaTrader.NinjaScript.Indicators
 		private double lonRangeHigh, lonRangeLow; private bool lonRangeAny;
 		private double orHigh, orLow; private bool orAny, orDone;
 		private double cumPV, cumV; private bool vwapActive; private int vwapStartBar = -1;
+		private DateTime lastNy;
+
+		// Last closed bar's VWAP sums, so OnRender can extend VWAP and the bands to the forming candle.
+		private class VwapSnap { public int Bar; public double CumPV, CumV, Vwap; public DateTime SessionEnd; }
+		private volatile VwapSnap vwapSnap;
+
+		// Opening gaps: last session's close to this session's 6 PM open (NDOG); Friday's close to Sunday's open (NWOG).
+		private class Gap { public double Close, Open; public int Bar; public DateTime Day; }
+		private readonly List<Gap> weekGaps = new List<Gap>();
+		private Gap dayGap;
+		private double sessionOpen; private bool sessionOpenValid; private int sessionOpenBar = -1;
 
 		private class Swing { public int Bar; public double Price; public bool IsHigh; }
 		private readonly List<Swing> swings = new List<Swing>();
@@ -80,10 +92,24 @@ namespace NinjaTrader.NinjaScript.Indicators
 		private HashSet<string> drawnPrev = new HashSet<string>();
 		private HashSet<string> drawnNow = new HashSet<string>();
 		// One label per price: levels on the same price share it ("PD Low / Prev Week Low") instead of printing on top of each other.
-		private class LabelSlot { public string Tag; public string Labels; public double Price; public Brush Brush; }
+		// Labels are drawn by OnRender in a column right of the last candle, stacked so they never overlap.
+		private class LabelSlot
+		{
+			public string Labels; public double Price; public Brush Brush; public int StartBar;
+			public int Plot = -1;               // VARIS band plot: the price follows the forming candle
+			public double Slope = double.NaN;   // trendline: price changes per bar from RefBar
+			public int RefBar;
+			public double PriceAt(int bar) { return double.IsNaN(Slope) ? Price : Price + Slope * (bar - RefBar); }
+		}
 		private Dictionary<long, LabelSlot> labelsAt = new Dictionary<long, LabelSlot>();
+		private List<LabelSlot> labelOrder = new List<LabelSlot>();
+		private volatile List<LabelSlot> renderLabels = new List<LabelSlot>();
 		private Brush[] origPlotBrushes;
-		private SimpleFont labelFont, recapFont;
+		private SimpleFont recapFont;
+		private SharpDX.DirectWrite.TextFormat labelFormat;
+		private readonly Dictionary<Brush, SharpDX.Direct2D1.Brush> dxBrushes = new Dictionary<Brush, SharpDX.Direct2D1.Brush>();
+		private System.Windows.Media.Color dxMadeFor;
+		private bool renderErrorShown;
 
 		private NinjaTrader.Gui.Chart.Chart chartWindow;
 		private System.Windows.Controls.StackPanel buttonBar;
@@ -108,7 +134,7 @@ namespace NinjaTrader.NinjaScript.Indicators
 				ShowVwap = true; ShowVarisBands = true; ShowPivots = false;
 				ShowSupportResistance = true; ShowTrendlines = true; ShowFib = false;
 				ShowFileLevels = true; ShowRecap = true; ShowNews = true; ShowPasteLevels = true;
-				EnableAlerts = true; ShowChartButtons = true;
+				EnableAlerts = true; ShowChartButtons = true; ShowGaps = true;
 
 				// 2. VARIS risk interval by product family (the trader's panel defaults)
 				RiNq = 272.5; RiEs = 70.25; RiGc = 24.1; RiCl = 1.15; RiSi = 0.45; RiVix = 4.05;
@@ -125,6 +151,9 @@ namespace NinjaTrader.NinjaScript.Indicators
 				SwingStrength = 5; SrMaxLevels = 6; SrToleranceAtr = 0.25; SrLookbackBars = 600;
 				TrendBreakTicks = 2;
 				FibLevels = "0, 0.5, 1";
+				WeekGapsToShow = 2;
+				LabelFontSize = 12;
+				LiveBands = true;
 
 				// Daily file
 				FileUrl = "https://raw.githubusercontent.com/webeasy2431-gif/trading-levels/main/daily/latest.json";
@@ -132,6 +161,7 @@ namespace NinjaTrader.NinjaScript.Indicators
 				NewsShadeMinutes = 5;
 				AlertTicks = 8;
 				AlertSound = "Alert2.wav";
+				FileCheckTicks = 8;
 
 				// Colours
 				SessionBrush = Brushes.Goldenrod;
@@ -143,6 +173,7 @@ namespace NinjaTrader.NinjaScript.Indicators
 				NewsBrush = Brushes.OrangeRed;
 				ZoneBrush = Brushes.SteelBlue;
 				RecapBackBrush = Brushes.Black;
+				GapBrush = Brushes.MediumPurple;
 
 				AddPlot(new Stroke(Brushes.HotPink, 2), PlotStyle.Line, "VWAP");
 				AddPlot(new Stroke(Brushes.SteelBlue, DashStyleHelper.Dot, 1), PlotStyle.Line, "Inner upper");
@@ -161,7 +192,6 @@ namespace NinjaTrader.NinjaScript.Indicators
 				chartTz = Core.Globals.GeneralOptions.TimeZoneInfo;
 				nyTz = TimeZoneInfo.FindSystemTimeZoneById("Eastern Standard Time");
 				londonTz = TimeZoneInfo.FindSystemTimeZoneById("GMT Standard Time");
-				labelFont = new SimpleFont("Arial", 10);
 				recapFont = new SimpleFont("Arial", 11);
 				origPlotBrushes = new Brush[Plots.Length];
 				for (int i = 0; i < Plots.Length; i++) origPlotBrushes[i] = Plots[i].Brush;
@@ -175,6 +205,8 @@ namespace NinjaTrader.NinjaScript.Indicators
 			{
 				if (fileTimer != null) { fileTimer.Dispose(); fileTimer = null; }
 				RemoveButtons();
+				DisposeDx();
+				if (labelFormat != null) { labelFormat.Dispose(); labelFormat = null; }
 			}
 		}
 
@@ -291,12 +323,32 @@ namespace NinjaTrader.NinjaScript.Indicators
 			UpdateVwap();
 			UpdateSwings();
 
+			lastNy = ny;
 			bool drawTime = State == State.Realtime || CurrentBar >= Count - 2;
 			if (drawTime) DrawAll();
 		}
 
 		private void RollDay(DateTime td, DateTime ny)
 		{
+			// Opening gaps. Only when this session's first bar came in the first hour after the 6 PM open,
+			// the chart holds the previous session, trading really stopped in between (30+ minutes, so not a
+			// 24-hour market) and no more than a weekend / holiday passed.
+			bool atOpen = ny.TimeOfDay >= TimeSpan.FromHours(18) && ny.TimeOfDay <= TimeSpan.FromHours(19);
+			sessionOpenValid = atOpen;
+			sessionOpen = Open[0]; sessionOpenBar = CurrentBar;
+			dayGap = null;
+			double breakHours = (ny - lastNy).TotalHours;
+			if (atOpen && curDay != DateTime.MinValue && sessionStartBar >= 0 && breakHours >= 0.5 && breakHours <= 80)
+			{
+				Gap g = new Gap { Close = lastClose, Open = Open[0], Bar = CurrentBar, Day = ny.Date };
+				dayGap = g;
+				if (ny.DayOfWeek == DayOfWeek.Sunday)
+				{
+					weekGaps.Add(g);
+					if (weekGaps.Count > 8) weekGaps.RemoveAt(0);
+				}
+			}
+
 			if (curDay != DateTime.MinValue && sessionStartBar >= 0)
 			{
 				// A full day: the first bar came within two hours of the 6 PM open.
@@ -331,12 +383,13 @@ namespace NinjaTrader.NinjaScript.Indicators
 		private void UpdateVwap()
 		{
 			if (!vwapActive && Time[0] > vwapAnchorT) { vwapActive = true; cumPV = 0; cumV = 0; vwapStartBar = CurrentBar; }
-			if (!vwapActive) { for (int i = 0; i < Values.Length; i++) Values[i].Reset(); return; }
+			if (!vwapActive) { for (int i = 0; i < Values.Length; i++) Values[i].Reset(); vwapSnap = null; return; }
 			double typical = (High[0] + Low[0] + Close[0]) / 3.0;
 			double v = Math.Max(1, Volume[0]);
 			cumPV += typical * v; cumV += v;
 			double vwap = cumPV / cumV;
 			if (ShowVwap) Values[0][0] = vwap; else Values[0].Reset();
+			vwapSnap = new VwapSnap { Bar = CurrentBar, CumPV = cumPV, CumV = cumV, Vwap = vwap, SessionEnd = sessionEndT };
 
 			double manual = ManualRi(), est = FileRi();
 			double ri = RiSource == PslRiSource.DailyFileEstimate && est > 0 ? est : manual;
@@ -385,31 +438,35 @@ namespace NinjaTrader.NinjaScript.Indicators
 			string tag = "PSL_" + key;
 			Draw.Ray(this, tag, false, startAgo, price, 0, price, brush, dash, 1);
 			Track(tag);
+			AddLabel(label, price, brush, CurrentBar - startAgo);
+		}
+
+		// A label for the right-hand column. Flat levels on the same price share one label.
+		private LabelSlot AddLabel(string label, double price, Brush brush, int startBar)
+		{
 			long slot = (long)Math.Round(price / (TickSize > 0 ? TickSize : 0.01));
 			LabelSlot same;
 			if (labelsAt.TryGetValue(slot, out same))
 			{
 				// Already a label at this price: add this name to it rather than drawing a second label over it.
 				if (Array.IndexOf(same.Labels.Split(new[] { " / " }, StringSplitOptions.None), label) < 0) same.Labels += " / " + label;
-				DrawLabel(same);
-				return;
+				same.StartBar = Math.Min(same.StartBar, startBar);
+				return same;
 			}
-			same = new LabelSlot { Tag = tag + "_t", Labels = label, Price = price, Brush = brush };
+			same = new LabelSlot { Labels = label, Price = price, Brush = brush, StartBar = startBar };
 			labelsAt[slot] = same;
-			DrawLabel(same);
-			Track(same.Tag);
+			labelOrder.Add(same);
+			return same;
 		}
 
-		private void DrawLabel(LabelSlot l)
-		{
-			string text = l.Labels + "  " + Instrument.MasterInstrument.FormatPrice(l.Price);
-			Draw.Text(this, l.Tag, false, text, 0, l.Price, 7, l.Brush, labelFont, TextAlignment.Left, Brushes.Transparent, Brushes.Transparent, 0);
-		}
+		// A label whose price moves (VARIS band, trendline): never merged with others.
+		private void AddMovingLabel(LabelSlot l) { labelOrder.Add(l); }
 
 		private void DrawAll()
 		{
 			drawnNow = new HashSet<string>();
 			labelsAt = new Dictionary<long, LabelSlot>();
+			labelOrder = new List<LabelSlot>();
 			int start = Math.Max(0, sessionStartBar);
 			FileData f = fileData;
 			List<Lvl> alertables = new List<Lvl>();
@@ -454,6 +511,7 @@ namespace NinjaTrader.NinjaScript.Indicators
 				Level("R2", "R2", p + (prevHigh - prevLow), FibBrush, DashStyleHelper.Dot, start, null);
 				Level("S2", "S2", p - (prevHigh - prevLow), FibBrush, DashStyleHelper.Dot, start, null);
 			}
+			if (ShowGaps) DrawGaps();
 
 			// VARIS zones and labels.
 			if (ShowVarisBands && vwapActive && vwapStartBar >= 0 && Values[3].IsValidDataPoint(0))
@@ -467,9 +525,8 @@ namespace NinjaTrader.NinjaScript.Indicators
 				}
 				if (ShowBandLabels && ShowDdBands)
 				{
-					Draw.Text(this, "PSL_DDU_t", false, "DD Band  " + Instrument.MasterInstrument.FormatPrice(Values[3][0]), 0, Values[3][0], 7, Plots[3].Brush, labelFont, TextAlignment.Left, Brushes.Transparent, Brushes.Transparent, 0);
-					Draw.Text(this, "PSL_DDL_t", false, "DD Band  " + Instrument.MasterInstrument.FormatPrice(Values[4][0]), 0, Values[4][0], -7, Plots[4].Brush, labelFont, TextAlignment.Left, Brushes.Transparent, Brushes.Transparent, 0);
-					Track("PSL_DDU_t"); Track("PSL_DDL_t");
+					AddMovingLabel(new LabelSlot { Labels = "DD Band", Price = Values[3][0], Brush = origPlotBrushes != null ? origPlotBrushes[3] : Plots[3].Brush, StartBar = vwapStartBar, Plot = 3 });
+					AddMovingLabel(new LabelSlot { Labels = "DD Band", Price = Values[4][0], Brush = origPlotBrushes != null ? origPlotBrushes[4] : Plots[4].Brush, StartBar = vwapStartBar, Plot = 4 });
 				}
 				if (ShowDdBands)
 				{
@@ -483,8 +540,8 @@ namespace NinjaTrader.NinjaScript.Indicators
 			if (ShowTrendlines) DrawTrendlines();
 			if (ShowFib && dayHigh > dayLow) DrawFib(start);
 
-			// Daily file levels (skip the ones the chart computes itself).
-			if (ShowFileLevels && f != null && f.TradingDay == curDay.ToString("yyyy-MM-dd"))
+			// Daily file levels (NQ / MNQ prices; skip the ones the chart computes itself).
+			if (ShowFileLevels && f != null && FileFitsInstrument() && f.TradingDay == curDay.ToString("yyyy-MM-dd"))
 			{
 				int k = 0;
 				foreach (Lvl l in f.Levels)
@@ -513,6 +570,37 @@ namespace NinjaTrader.NinjaScript.Indicators
 			// Remove whatever was drawn last time but not now (features switched off, levels gone).
 			foreach (string tag in drawnPrev) if (!drawnNow.Contains(tag)) RemoveDrawObject(tag);
 			drawnPrev = drawnNow;
+			renderLabels = labelOrder;
+		}
+
+		// 6 PM open, this week's and earlier weeks' opening gaps (NWOG) and today's (NDOG).
+		private void DrawGaps()
+		{
+			if (sessionOpenValid) Level("SO", "6 PM open", sessionOpen, GapBrush, DashStyleHelper.Dot, sessionOpenBar, null);
+			int shown = 0;
+			Gap newestWeek = weekGaps.Count > 0 ? weekGaps[weekGaps.Count - 1] : null;
+			for (int i = weekGaps.Count - 1; i >= 0 && shown < WeekGapsToShow; i--, shown++)
+				DrawGap("NWOG" + shown, "NWOG " + weekGaps[i].Day.ToString("d MMM", CultureInfo.InvariantCulture), weekGaps[i]);
+			if (dayGap != null && (newestWeek == null || dayGap.Bar != newestWeek.Bar || WeekGapsToShow == 0))
+				DrawGap("NDOG", "NDOG", dayGap);
+		}
+
+		private void DrawGap(string key, string name, Gap g)
+		{
+			double hi = Math.Max(g.Close, g.Open), lo = Math.Min(g.Close, g.Open);
+			if (hi - lo < TickSize / 2) return;     // opened at the close: no gap
+			int startAgo = Math.Max(1, Math.Min(CurrentBar, CurrentBar - g.Bar));
+			string tag = "PSL_" + key + "_box";
+			Draw.Rectangle(this, tag, false, startAgo, hi, 0, lo, Brushes.Transparent, GapBrush, 12);
+			Track(tag);
+			Level(key + "H", name + " top", hi, GapBrush, DashStyleHelper.Dash, g.Bar, null);
+			Level(key + "L", name + " bottom", lo, GapBrush, DashStyleHelper.Dash, g.Bar, null);
+		}
+
+		private bool FileFitsInstrument()
+		{
+			string r = Instrument.MasterInstrument.Name.ToUpperInvariant();
+			return r == "NQ" || r == "MNQ";
 		}
 
 		private void ApplyPlotVisibility()
@@ -552,8 +640,8 @@ namespace NinjaTrader.NinjaScript.Indicators
 				string tag = "PSL_SR" + (k++);
 				int startAgo = Math.Max(1, CurrentBar - c.First);
 				Draw.Ray(this, tag, false, startAgo, price, 0, price, SrBrush, DashStyleHelper.Solid, c.Touches >= 3 ? 2 : 1);
-				Draw.Text(this, tag + "_t", false, string.Format("S/R x{0}  {1}", c.Touches, Instrument.MasterInstrument.FormatPrice(price)), 0, price, 7, SrBrush, labelFont, TextAlignment.Left, Brushes.Transparent, Brushes.Transparent, 0);
-				Track(tag); Track(tag + "_t");
+				AddLabel("S/R x" + c.Touches, price, SrBrush, c.First);
+				Track(tag);
 			}
 		}
 
@@ -572,7 +660,6 @@ namespace NinjaTrader.NinjaScript.Indicators
 			bool valid = highs ? b.Price < a.Price : b.Price > a.Price;
 			if (!valid) return;
 			double slope = (b.Price - a.Price) / (b.Bar - a.Bar);
-			double now = b.Price + slope * (CurrentBar - b.Bar);
 			double brk = TrendBreakTicks * TickSize;
 			// Broken: a close beyond the line by more than the allowance after the second point.
 			for (int bar = b.Bar + 1; bar <= CurrentBar; bar++)
@@ -583,8 +670,7 @@ namespace NinjaTrader.NinjaScript.Indicators
 			}
 			Draw.Ray(this, tag, false, CurrentBar - a.Bar, a.Price, CurrentBar - b.Bar, b.Price, TrendBrush, DashStyleHelper.Solid, 2);
 			Track(tag);
-			Draw.Text(this, tag + "_t", false, (highs ? "Trend (lower highs)  " : "Trend (higher lows)  ") + Instrument.MasterInstrument.FormatPrice(now), 0, now, highs ? 7 : -7, TrendBrush, labelFont, TextAlignment.Left, Brushes.Transparent, Brushes.Transparent, 0);
-			Track(tag + "_t");
+			AddMovingLabel(new LabelSlot { Labels = highs ? "Trend (lower highs)" : "Trend (higher lows)", Price = b.Price, Slope = slope, RefBar = b.Bar, Brush = TrendBrush, StartBar = a.Bar });
 		}
 
 		private void DrawFib(int start)
@@ -622,8 +708,12 @@ namespace NinjaTrader.NinjaScript.Indicators
 			else
 			{
 				sb.AppendFormat("Trading day {0}", f.TradingDay);
-				if (f.TradingDay != curDay.ToString("yyyy-MM-dd")) sb.Append("  (file is for another day)");
+				string made = FileMadeText(f);
+				if (made != null) sb.Append("  (file made " + made + ")");
+				if (f.TradingDay != curDay.ToString("yyyy-MM-dd")) sb.Append("  FILE IS FOR ANOTHER DAY");
 				sb.AppendLine();
+				if (!FileFitsInstrument()) sb.AppendLine("File levels are NQ / MNQ prices, so they are not drawn on " + Instrument.MasterInstrument.Name + ".");
+				else foreach (string w in FileChecks(f)) sb.AppendLine(w);
 				if (!string.IsNullOrWhiteSpace(f.RecapSummary)) sb.AppendLine(Wrap(f.RecapSummary, 70));
 				else sb.AppendLine("Recap not written yet (the daily research runs about 6:45 PM New York).");
 				foreach (string w in f.Watch.Take(3)) sb.AppendLine("- " + Wrap(w, 68));
@@ -647,6 +737,33 @@ namespace NinjaTrader.NinjaScript.Indicators
 			}
 			Draw.TextFixed(this, "PSL_RECAP", sb.ToString().TrimEnd(), TextPosition.TopLeft, Brushes.White, recapFont, Brushes.Transparent, RecapBackBrush, 70);
 			Track("PSL_RECAP");
+		}
+
+		// When the daily file was made, in New York time.
+		private string FileMadeText(FileData f)
+		{
+			DateTimeOffset dto;
+			if (string.IsNullOrEmpty(f.GeneratedAt) || !DateTimeOffset.TryParse(f.GeneratedAt, CultureInfo.InvariantCulture, DateTimeStyles.None, out dto)) return null;
+			DateTime ny = TimeZoneInfo.ConvertTime(dto.UtcDateTime, TimeZoneInfo.Utc, nyTz);
+			return ny.ToString("ddd d MMM h:mm tt", CultureInfo.InvariantCulture) + " New York";
+		}
+
+		// The file's previous-day high / low against the chart's own. A few ticks apart is normal (the file
+		// uses MNQ and NQ can differ slightly); more than the allowance means one of them is wrong or old.
+		private List<string> FileChecks(FileData f)
+		{
+			List<string> warn = new List<string>();
+			if (!prevValid || f.TradingDay != curDay.ToString("yyyy-MM-dd") || TickSize <= 0) return warn;
+			foreach (Lvl l in f.Levels)
+			{
+				double chart = l.Label == "PD High" ? prevHigh : l.Label == "PD Low" ? prevLow : 0;
+				if (chart <= 0) continue;
+				double ticks = Math.Abs(l.Price - chart) / TickSize;
+				if (ticks > FileCheckTicks)
+					warn.Add(string.Format("CHECK: file {0} {1}, chart {2} ({3:0} ticks apart). One of them is off: look at yesterday's candles before using the file's levels.",
+						l.Label, Instrument.MasterInstrument.FormatPrice(l.Price), Instrument.MasterInstrument.FormatPrice(chart), ticks));
+			}
+			return warn;
 		}
 
 		private static string Wrap(string s, int width)
@@ -866,6 +983,193 @@ namespace NinjaTrader.NinjaScript.Indicators
 		}
 		#endregion
 
+		#region Rendering: label column and live VWAP
+		private class Row { public LabelSlot Slot; public string Text; public double Price; public float Want, Y, W, H; public SharpDX.DirectWrite.TextLayout Layout; }
+		private SharpDX.Direct2D1.Brush dxBack;
+		private readonly Dictionary<Brush, SharpDX.Direct2D1.Brush> dxLines = new Dictionary<Brush, SharpDX.Direct2D1.Brush>();
+
+		public override void OnRenderTargetChanged()
+		{
+			DisposeDx();
+		}
+
+		protected override void OnRender(ChartControl chartControl, ChartScale chartScale)
+		{
+			base.OnRender(chartControl, chartScale);      // VWAP and band plots
+			if (RenderTarget == null || ChartBars == null || ChartPanel == null || Bars == null) return;
+			try
+			{
+				System.Windows.Media.Color bg = ChartBackgroundColor();
+				if (bg != dxMadeFor) { DisposeDx(); dxMadeFor = bg; }
+				int forming;
+				double[] live = LiveValues(out forming);
+				if (live != null) DrawLiveSegments(chartControl, chartScale, live, forming);
+				DrawLabelColumn(chartControl, chartScale, live);
+			}
+			catch (Exception e)
+			{
+				if (!renderErrorShown) { renderErrorShown = true; Print("PropSim Levels: could not draw labels: " + e.Message); }
+			}
+		}
+
+		// VWAP and bands including the candle that is still forming. Closed candles keep the values they
+		// were given when they closed; only the piece from the last closed candle to the forming one moves.
+		private double[] LiveValues(out int f)
+		{
+			VwapSnap s = vwapSnap;
+			f = Bars.Count - 1;
+			if (!LiveBands || s == null || State != State.Realtime) return null;
+			if (f != s.Bar + 1 || Bars.GetTime(f) > s.SessionEnd) return null;     // nothing forming, or it is in the next session
+			double typical = (Bars.GetHigh(f) + Bars.GetLow(f) + Bars.GetClose(f)) / 3.0;
+			double v = Math.Max(1, Bars.GetVolume(f));
+			double vwap = (s.CumPV + typical * v) / (s.CumV + v);
+			double[] live = new double[Values.Length];
+			for (int i = 0; i < live.Length; i++)
+				live[i] = Values[i].IsValidDataPointAt(s.Bar) ? vwap + (Values[i].GetValueAt(s.Bar) - s.Vwap) : double.NaN;
+			return live;
+		}
+
+		private void DrawLiveSegments(ChartControl cc, ChartScale cs, double[] live, int f)
+		{
+			if (f > ChartBars.ToIndex || f - 1 < ChartBars.FromIndex) return;
+			float x0 = cc.GetXByBarIndex(ChartBars, f - 1), x1 = cc.GetXByBarIndex(ChartBars, f);
+			for (int i = 0; i < live.Length && i < Plots.Length; i++)
+			{
+				if (double.IsNaN(live[i]) || IsHidden(Plots[i].Brush)) continue;
+				float y0 = cs.GetYByValue(Values[i].GetValueAt(f - 1)), y1 = cs.GetYByValue(live[i]);
+				SharpDX.Direct2D1.Brush b = LineDx(Plots[i].Brush);
+				b.Opacity = 0.75f;      // slightly faded: provisional until the candle closes
+				RenderTarget.DrawLine(new SharpDX.Vector2(x0, y0), new SharpDX.Vector2(x1, y1), b, Math.Max(1f, Plots[i].Width));
+				b.Opacity = 1f;
+			}
+		}
+
+		// Level names and prices in a column just right of the last candle, pushed apart so none overlap.
+		// A short line joins a label to its level when the label had to move.
+		private void DrawLabelColumn(ChartControl cc, ChartScale cs, double[] live)
+		{
+			List<LabelSlot> labels = renderLabels;
+			if (labels == null || labels.Count == 0) return;
+			if (labelFormat == null)
+			{
+				labelFormat = new SharpDX.DirectWrite.TextFormat(Core.Globals.DirectWriteFactory, "Arial", SharpDX.DirectWrite.FontWeight.Normal, SharpDX.DirectWrite.FontStyle.Normal, Math.Max(6, LabelFontSize));
+				labelFormat.WordWrapping = SharpDX.DirectWrite.WordWrapping.NoWrap;
+			}
+			int lastIdx = ChartBars.ToIndex;
+			float top = ChartPanel.Y, bottom = ChartPanel.Y + ChartPanel.H, right = ChartPanel.X + ChartPanel.W;
+			List<Row> rows = new List<Row>();
+			try
+			{
+				foreach (LabelSlot l in labels)
+				{
+					if (l.StartBar > lastIdx) continue;      // its line starts right of what is on screen
+					double price = l.Plot >= 0 && live != null && l.Plot < live.Length && !double.IsNaN(live[l.Plot]) ? live[l.Plot] : l.PriceAt(lastIdx);
+					float y = cs.GetYByValue(price);
+					if (y < top || y > bottom) continue;
+					Row r = new Row { Slot = l, Price = price, Want = y, Text = l.Labels + "  " + Instrument.MasterInstrument.FormatPrice(price) };
+					r.Layout = new SharpDX.DirectWrite.TextLayout(Core.Globals.DirectWriteFactory, r.Text, labelFormat, 2000, 200);
+					r.W = r.Layout.Metrics.Width; r.H = r.Layout.Metrics.Height;
+					rows.Add(r);
+				}
+				if (rows.Count == 0) return;
+				rows = rows.OrderBy(r => r.Want).ToList();
+				float h = rows.Max(r => r.H) + 2, maxW = rows.Max(r => r.W);
+				// Push down from the top, then back up from the bottom edge.
+				for (int i = 0; i < rows.Count; i++)
+					rows[i].Y = Math.Max(rows[i].Want, i == 0 ? top + h / 2 : rows[i - 1].Y + h);
+				if (rows[rows.Count - 1].Y > bottom - h / 2)
+				{
+					rows[rows.Count - 1].Y = bottom - h / 2;
+					for (int i = rows.Count - 2; i >= 0; i--) rows[i].Y = Math.Min(rows[i].Y, rows[i + 1].Y - h);
+				}
+				float lastX = lastIdx >= 0 ? cc.GetXByBarIndex(ChartBars, lastIdx) : right;
+				float colX = Math.Min(lastX + cc.Properties.BarDistance / 2 + 14, right - maxW - 6);
+				colX = Math.Max(colX, ChartPanel.X + 4);
+				if (dxBack == null)
+				{
+					Brush back = cc.Properties.ChartBackground ?? Brushes.Black;
+					dxBack = back.ToDxBrush(RenderTarget);
+				}
+				foreach (Row r in rows)
+				{
+					SharpDX.Direct2D1.Brush tb = TextDx(r.Slot.Brush);
+					if (Math.Abs(r.Y - r.Want) > 1.5f)
+					{
+						tb.Opacity = 0.6f;
+						RenderTarget.DrawLine(new SharpDX.Vector2(colX - 12, r.Want), new SharpDX.Vector2(colX - 3, r.Y), tb, 1f);
+						tb.Opacity = 1f;
+					}
+					dxBack.Opacity = 0.8f;
+					RenderTarget.FillRectangle(new SharpDX.RectangleF(colX - 3, r.Y - h / 2, r.W + 6, h), dxBack);
+					dxBack.Opacity = 1f;
+					RenderTarget.DrawTextLayout(new SharpDX.Vector2(colX, r.Y - r.H / 2), r.Layout, tb, SharpDX.Direct2D1.DrawTextOptions.NoSnap);
+				}
+			}
+			finally
+			{
+				foreach (Row r in rows) if (r.Layout != null) r.Layout.Dispose();
+			}
+		}
+
+		private static bool IsHidden(Brush b)
+		{
+			System.Windows.Media.SolidColorBrush s = b as System.Windows.Media.SolidColorBrush;
+			return b == null || (s != null && s.Color.A == 0);
+		}
+
+		// Text colour: light colours are darkened on a light chart background so labels stay readable.
+		private SharpDX.Direct2D1.Brush TextDx(Brush wpf)
+		{
+			SharpDX.Direct2D1.Brush b;
+			if (dxBrushes.TryGetValue(wpf, out b) && b != null && !b.IsDisposed) return b;
+			b = (Luma(dxMadeFor) > 0.5 ? Darken(wpf) : wpf).ToDxBrush(RenderTarget);
+			dxBrushes[wpf] = b;
+			return b;
+		}
+
+		// Line colour: exactly the plot's colour.
+		private SharpDX.Direct2D1.Brush LineDx(Brush wpf)
+		{
+			SharpDX.Direct2D1.Brush b;
+			if (dxLines.TryGetValue(wpf, out b) && b != null && !b.IsDisposed) return b;
+			b = wpf.ToDxBrush(RenderTarget);
+			dxLines[wpf] = b;
+			return b;
+		}
+
+		private void DisposeDx()
+		{
+			foreach (SharpDX.Direct2D1.Brush b in dxBrushes.Values) if (b != null && !b.IsDisposed) b.Dispose();
+			foreach (SharpDX.Direct2D1.Brush b in dxLines.Values) if (b != null && !b.IsDisposed) b.Dispose();
+			dxBrushes.Clear(); dxLines.Clear();
+			if (dxBack != null && !dxBack.IsDisposed) dxBack.Dispose();
+			dxBack = null;
+		}
+
+		private System.Windows.Media.Color ChartBackgroundColor()
+		{
+			if (ChartControl == null) return System.Windows.Media.Colors.Black;
+			System.Windows.Media.SolidColorBrush b = ChartControl.Properties.ChartBackground as System.Windows.Media.SolidColorBrush;
+			return b != null ? b.Color : System.Windows.Media.Colors.Black;
+		}
+
+		private static double Luma(System.Windows.Media.Color c)
+		{
+			return (0.2126 * c.R + 0.7152 * c.G + 0.0722 * c.B) / 255.0;
+		}
+
+		private static Brush Darken(Brush brush)
+		{
+			System.Windows.Media.SolidColorBrush s = brush as System.Windows.Media.SolidColorBrush;
+			if (s == null || Luma(s.Color) < 0.45) return brush;
+			System.Windows.Media.Color c = s.Color;
+			System.Windows.Media.SolidColorBrush d = new System.Windows.Media.SolidColorBrush(
+				System.Windows.Media.Color.FromArgb(c.A, (byte)(c.R * 0.62), (byte)(c.G * 0.62), (byte)(c.B * 0.62)));
+			d.Freeze();
+			return d;
+		}
+		#endregion
+
 		#region Chart buttons
 		private void AddButtons()
 		{
@@ -881,6 +1185,7 @@ namespace NinjaTrader.NinjaScript.Indicators
 					AddToggle("S/R", () => ShowSupportResistance, v => ShowSupportResistance = v);
 					AddToggle("Trend", () => ShowTrendlines, v => ShowTrendlines = v);
 					AddToggle("Fib", () => ShowFib, v => ShowFib = v);
+					AddToggle("Gaps", () => ShowGaps, v => ShowGaps = v);
 					AddToggle("File", () => ShowFileLevels, v => ShowFileLevels = v);
 					AddToggle("Recap", () => ShowRecap, v => ShowRecap = v);
 					AddToggle("News", () => ShowNews, v => ShowNews = v);
@@ -931,6 +1236,7 @@ namespace NinjaTrader.NinjaScript.Indicators
 		[Display(Name = "Pasted levels", Order = 13, GroupName = "1. Features")] public bool ShowPasteLevels { get; set; }
 		[Display(Name = "Alerts near levels", Order = 14, GroupName = "1. Features")] public bool EnableAlerts { get; set; }
 		[Display(Name = "Chart toggle buttons", Order = 15, GroupName = "1. Features")] public bool ShowChartButtons { get; set; }
+		[Display(Name = "Opening gaps (NWOG / NDOG) and 6 PM open", Description = "NWOG: Friday's last price to Sunday's 6 PM open. NDOG: the previous session's last price to today's 6 PM open. Drawn from this chart's own candles.", Order = 16, GroupName = "1. Features")] public bool ShowGaps { get; set; }
 
 		// 2. VARIS: risk interval by product family
 		[Display(Name = "NQ / MNQ (Nasdaq 100)", Order = 1, GroupName = "2. VARIS - Risk interval by product family")] public double RiNq { get; set; }
@@ -957,10 +1263,13 @@ namespace NinjaTrader.NinjaScript.Indicators
 		[Display(Name = "Shaded zone (0.5 to 1.0 RI)", Order = 3, GroupName = "5. VARIS - Band visibility")] public bool ShowZoneShading { get; set; }
 		[Display(Name = "1/3 and 2/3 bands", Order = 6, GroupName = "5. VARIS - Band visibility")] public bool ShowThirdBands { get; set; }
 		[Display(Name = "Band price labels", Order = 4, GroupName = "5. VARIS - Band visibility")] public bool ShowBandLabels { get; set; }
+		[Display(Name = "Live VWAP and bands on the forming candle", Description = "Extends VWAP and the bands to the candle that is still forming (drawn slightly faded). Closed candles are not changed.", Order = 7, GroupName = "5. VARIS - Band visibility")] public bool LiveBands { get; set; }
 		[Display(Name = "RI source", Description = "Manual = your numbers. Daily file estimate = calibrated estimate from the daily file (NQ / MNQ). Show both = estimate drawn dashed beside yours.", Order = 5, GroupName = "5. VARIS - Band visibility")] public PslRiSource RiSource { get; set; }
 
 		[Display(Name = "New York opening range start", Order = 1, GroupName = "6. Levels")] public PslNyOpen NyOpenTime { get; set; }
 		[Display(Name = "Paste levels", Description = "e.g. RI 291.75, MHP 26684.28, WHP 26807.91 (label then price; separate with commas, semicolons or new lines). 'RI' sets the VARIS risk interval for this chart instead of drawing a line.", Order = 2, GroupName = "6. Levels")] public string PasteLevels { get; set; }
+		[Range(0, 8)][Display(Name = "Weekly opening gaps to show (NWOG)", Description = "This week's and earlier weeks'. Needs that many weeks of data on the chart.", Order = 3, GroupName = "6. Levels")] public int WeekGapsToShow { get; set; }
+		[Range(8, 24)][Display(Name = "Label font size", Order = 4, GroupName = "6. Levels")] public int LabelFontSize { get; set; }
 
 		[Range(2, 50)][Display(Name = "Swing strength (bars each side)", Order = 1, GroupName = "7. Support / resistance and trendlines")] public int SwingStrength { get; set; }
 		[Range(0, 30)][Display(Name = "Max S/R levels", Order = 2, GroupName = "7. Support / resistance and trendlines")] public int SrMaxLevels { get; set; }
@@ -974,6 +1283,7 @@ namespace NinjaTrader.NinjaScript.Indicators
 		[Range(0, 120)][Display(Name = "News shading (minutes each side)", Order = 3, GroupName = "8. Daily file")] public int NewsShadeMinutes { get; set; }
 		[Range(1, 1000)][Display(Name = "Alert distance (ticks)", Order = 4, GroupName = "8. Daily file")] public int AlertTicks { get; set; }
 		[Display(Name = "Alert sound file", Order = 5, GroupName = "8. Daily file")] public string AlertSound { get; set; }
+		[Range(1, 1000)][Display(Name = "Warn when file and chart PD High / Low differ by more than (ticks)", Order = 6, GroupName = "8. Daily file")] public int FileCheckTicks { get; set; }
 
 		[XmlIgnore][Display(Name = "Session levels", Order = 1, GroupName = "9. Colours")] public Brush SessionBrush { get; set; }
 		[Browsable(false)] public string SessionBrushSerialize { get { return Serialize.BrushToString(SessionBrush); } set { SessionBrush = Serialize.StringToBrush(value); } }
@@ -993,6 +1303,8 @@ namespace NinjaTrader.NinjaScript.Indicators
 		[Browsable(false)] public string ZoneBrushSerialize { get { return Serialize.BrushToString(ZoneBrush); } set { ZoneBrush = Serialize.StringToBrush(value); } }
 		[XmlIgnore][Display(Name = "Recap box background", Order = 9, GroupName = "9. Colours")] public Brush RecapBackBrush { get; set; }
 		[Browsable(false)] public string RecapBackBrushSerialize { get { return Serialize.BrushToString(RecapBackBrush); } set { RecapBackBrush = Serialize.StringToBrush(value); } }
+		[XmlIgnore][Display(Name = "Opening gaps and 6 PM open", Order = 10, GroupName = "9. Colours")] public Brush GapBrush { get; set; }
+		[Browsable(false)] public string GapBrushSerialize { get { return Serialize.BrushToString(GapBrush); } set { GapBrush = Serialize.StringToBrush(value); } }
 
 		[Browsable(false)][XmlIgnore] public Series<double> VwapSeries { get { return Values[0]; } }
 		#endregion

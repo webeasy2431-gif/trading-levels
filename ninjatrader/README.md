@@ -3,7 +3,7 @@
 Two indicators, both drawing only (no order code: they never place, change or cancel orders).
 
 - **PropSim Levels** (`PropSimLevels.cs`): session levels, VWAP with VARIS-style bands, S/R,
-  trendlines, the daily file's levels, recap and news.
+  trendlines, opening gaps (NWOG / NDOG), the daily file's levels, recap and news.
 - **PropSim Footprint** (`PropSimFootprint.cs`): footprint candles (bid x ask) with bold 400%
   imbalances, POC, delta and volume per candle, and Chris Creamer's entry sequence.
 
@@ -15,14 +15,16 @@ Draws on your MNQ chart:
 
 - **Session levels:** previous day high / low / close, Asian range (6 PM New York to 07:00 London, "forming" until then), London open (08:00 London), optional London session range, New York opening range (9:30 to 10:00 New York for index futures, 8:20 to 8:50 for others).
 - **Session VWAP with VARIS-style bands:** bands at 1/3, 1/2 and 2/3 of the risk interval and the DD bands at a full risk interval from VWAP, with the zone between 1/2 and 1 shaded. The settings mirror the trader's VARIS V3.0 panel (same groups and defaults: NQ / MNQ 272.5, ES / MES 70.25, GC / MGC 24.1 ...).
+  VWAP and the bands also follow the candle that is still forming: the last short piece (slightly faded) moves with each trade, and the DD Band labels show those live values. Candles that have closed keep the values they had when they closed.
 - **Support / resistance** from swing highs and lows (merged when close together, labelled with how many times price turned there), and **trendlines** through the last two higher lows / lower highs (removed once broken).
-- **Daily file** (`daily/latest.json` in this repo, refreshed every 10 minutes): weekly / monthly levels, news times shaded on the chart, and the **recap box** with the day's research, next releases with a countdown and why the key levels matter.
+- **Opening gaps** (purple, Gaps button): the **6 PM open**, the **NWOG** (new week opening gap: Friday's last price to Sunday's 6 PM open, this week's and last week's) and the **NDOG** (new day opening gap: the previous session's last price to today's 6 PM open), drawn as shaded boxes with a line at each edge. Worked out from your chart's own candles.
+- **Daily file** (`daily/latest.json` in this repo, refreshed every 10 minutes): weekly / monthly levels, news times shaded on the chart, and the **recap box** with the day's research, next releases with a countdown and why the key levels matter. The box shows when the file was made (New York time) and warns if the file's previous-day high / low and your chart's differ by more than 8 ticks. The file's prices are NQ / MNQ, so its levels are only drawn on NQ and MNQ charts.
 - **Pasted levels:** type levels from the stream, e.g. `HP 26807.91, MHP 26684.28`.
 - **Alerts** with a sound when price comes within 8 ticks of a level (with its reason, if it has one).
 - Optional: daily pivots, session fib.
 
 Every feature can be switched on and off: checkboxes in the indicator settings, or the
-buttons the indicator adds to the chart toolbar (Levels, VARIS, S/R, Trend, Fib, File,
+buttons the indicator adds to the chart toolbar (Levels, VARIS, S/R, Trend, Fib, Gaps, File,
 Recap, News, Paste). It only draws; it never places or changes orders.
 
 **Which line is which.** Orange lines (Levels button) are worked out from the candles loaded
@@ -30,7 +32,13 @@ on your chart. Blue dashed lines (File button) come from the daily file in this 
 While Levels is on, the file's PD High / PD Low / PD Close are hidden so the same level isn't
 drawn twice. The two PD Close values usually differ a little: orange is the last trade on your
 chart before the 5 PM close, blue is the exchange settlement price (Yahoo's daily close).
-When two levels land on the same price they share one label, e.g. "PD Low / Prev Week Low".
+Purple lines and boxes are the opening gaps.
+
+**Labels** sit in one column just to the right of the newest candle, top to bottom in price
+order, pushed apart so they never overlap; a short line joins a label to its level when it had
+to move. When two levels land on the same price they share one label, e.g. "PD Low / Prev Week
+Low". If the labels cover your newest candles, give the chart more empty space on the right:
+right-click the chart -> **Properties** -> **Right side margin** (e.g. 200), or drag the chart left.
 
 ## Install
 
@@ -51,12 +59,16 @@ When two levels land on the same price they share one label, e.g. "PD Low / Prev
   new one; the bands redraw. Also add the date and value to `ri_history.csv` in this repo so
   the daily estimate recalibrates.
 - **5. VARIS - Band visibility -> RI source:** Manual (your numbers), Daily file estimate,
-  or Show both (the estimate drawn dashed beside yours).
+  or Show both (the estimate drawn dashed beside yours). *Live VWAP and bands on the forming
+  candle* switches the live piece on / off.
 - **6. Levels -> Paste levels:** `RI 291.75, MHP 26684.28, WHP 26807.91` (label then price; commas,
   semicolons or new lines between them). Prices with thousands commas are fine. `RI` sets
   tonight's VARIS risk interval for that chart instead of drawing a line.
+- **6. Levels -> Weekly opening gaps to show:** how many NWOGs (2 = this week's and last week's;
+  0 = none). **Label font size** (12).
 - **8. Daily file:** the URL of the daily file (already set), how often to refresh, news
-  shading width, alert distance and sound (a file in NinjaTrader's `sounds` folder).
+  shading width, alert distance and sound (a file in NinjaTrader's `sounds` folder), and how
+  far apart (ticks) the file and the chart may be before the box warns (8).
 - To save your settings as the default, use **Template -> Save** at the bottom of the
   indicator dialog.
 
@@ -69,8 +81,15 @@ When two levels land on the same price they share one label, e.g. "PD Low / Prev
 - The daily file is for one trading day (6 PM to 5 PM New York). Between 5 PM and the next
   update, or at weekends before the Sunday open, the recap box says the file is for
   another day and the file's levels are hidden.
+- Opening gaps need the session open on the chart: for this week's NWOG the chart must load
+  back to Sunday 6 PM, for last week's as well about 10 days. A gap is only drawn when trading
+  really stopped before the open, so 24-hour markets show the 6 PM open line but no gap boxes.
+- The price-axis marker for VWAP shows the value at the last closed candle; the live value is
+  on the label column.
 - Hedge-pressure levels (HP / MHP) are not in any free data the script can download, so
   paste them from the stream.
+- Your own fills: to show them as small triangles instead of text across the candles,
+  right-click the chart -> **Data Series** -> **Plot executions** -> **Markers only**.
 - Not yet included: markers for the simulator's mechanical setups (planned).
 
 # PropSim Footprint
@@ -84,8 +103,8 @@ interview and on the clips:
 | "basically like a ladder of delta at each price" | **Display -> DeltaLadder** shows ask minus bid at each price instead. |
 | "lights up these numbers in bold when there is an imbalance of 400% or more" | Numbers turn **bold** (green for buyers, red for sellers) at a **400% diagonal imbalance**: the ask at a price is at least 4x the bid one row lower, or the bid at a price is at least 4x the ask one row higher. |
 | POC, bid/ask volume profile, "delta candles at lower wicks" | Gold box = the candle's **point of control**, blue shading = its **volume profile**, gold square beside the candle = **POC in a wick** (outside the body, a sign of absorption there). |
-| "20,000 contracts per five minutes" as the participation threshold | Candles under 20,000 contracts are greyed out and give no entry signal (setting). |
-| Sellers aggressive at the zone, then "a real aggression coming back the other way from the buyers, and I wait... I want to see us try again. And when we try again and we fail for the second time and flip again, I'm going long." | Optional markers: **sell aggr.** (new low with negative delta), **1st flip: wait** (positive delta with bold buy numbers, low holding), then an **arrow and "2nd flip"** once sellers have tried again near the low and failed and buyers flip again, with the stop one tick under the lowest low of the sequence. Mirrored for shorts. |
+| "20,000 contracts per five minutes" as the participation threshold | During New York hours (9:30 AM to 4 PM) candles under 20,000 contracts are greyed out and give no entry signal. Outside those hours there is no threshold unless you set one (separate setting), because overnight volume is always lower. |
+| Sellers aggressive at the zone, then "a real aggression coming back the other way from the buyers, and I wait... I want to see us try again. And when we try again and we fail for the second time and flip again, I'm going long." | Optional markers, each starting with the direction of the trade it is building towards: **LONG: sell aggr.** (new low with negative delta), **LONG: 1st flip, wait** (positive delta with bold buy numbers, low holding), then an **arrow and "LONG: 2nd flip"** once sellers have tried again near the low and failed and buyers flip again, with the stop one tick under the lowest low of the sequence. Mirrored for shorts (**SHORT: buy aggr.** ...). |
 | "every single time they continue putting in the effort, getting that result, I begin to trail behind that aggression" | **Trail guide**: after a signal, a short line that only moves up when a candle has positive delta and closes higher (effort -> result), and "trail hit" when price trades through it. |
 
 The markers are a coded reading of what he describes, to help you see the pattern. They are
@@ -110,6 +129,8 @@ GEX, value areas); use PropSim Levels for the levels.
    (setting *Thin candles*). Numbers appear once rows are tall enough; until then a note says
    to zoom in. White and dark chart backgrounds both work: the numbers use the chart's text
    colour, and greens and reds are darkened on a light background (setting *Match chart colours*).
+   The delta / volume strip sits at the bottom of the chart, just above NinjaTrader's copyright
+   line: top number = delta (green / red cell), bottom = volume.
 4. Right-click the chart -> **Indicators** -> **PropSim Footprint** -> Add -> OK.
 
 ## How it decides who was aggressive
@@ -126,10 +147,11 @@ GEX, value areas); use PropSim Levels for the levels.
 ## Settings
 
 - **1. Footprint:** Bid x Ask or delta ladder, ticks per row, aggressor method, profile
-  shading, POC, POC-in-wick marker, delta / volume strip, participation threshold (20,000),
-  grey out low-participation candles (on / off).
+  shading, POC, POC-in-wick marker, delta / volume strip, participation threshold for New York
+  hours (20,000) and for outside New York hours (0 = off), grey out low-participation candles
+  (on / off).
 - **2. Imbalances:** ratio (4 = 400%), minimum volume (10), diagonal or same-row comparison,
-  stacked imbalance zones (3+ bold rows in a row, extended to the right).
+  stacked imbalance zones (3+ bold rows in a row, extended to the right; off by default).
 - **3. Creamer entry sequence:** markers on / off, how far back a "new low" looks (6 candles),
   reset after 12 candles, bold rows needed for a flip (2), retest zone (40 ticks = 10 points),
   break tolerance (4 ticks), trail guide, alert on the second flip.

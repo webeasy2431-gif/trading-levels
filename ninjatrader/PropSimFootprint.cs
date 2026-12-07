@@ -84,7 +84,8 @@ namespace NinjaTrader.NinjaScript.Indicators
 		private double trailLong, trailShort;
 
 		// Rendering resources.
-		private SharpDX.DirectWrite.TextFormat fmtNormal, fmtBold;
+		private SharpDX.DirectWrite.TextFormat fmtNormal, fmtBold, fmtStats;
+		private TimeZoneInfo chartTz, nyTz;                    // for the New York hours participation rule
 		private SharpDX.Direct2D1.Brush dxText, dxBuy, dxSell, dxPoc, dxProfile, dxDim, dxBack;
 		private System.Windows.Media.Color madeForBackground;   // chart background the brushes were made for
 		#endregion
@@ -112,6 +113,7 @@ namespace NinjaTrader.NinjaScript.Indicators
 				ShowPocInWick = true;
 				ShowStats = true;
 				ParticipationThreshold = 20000;
+				ParticipationThresholdOther = 0;
 				DimLowParticipation = true;
 
 				ImbalanceRatio = 4.0;
@@ -153,12 +155,16 @@ namespace NinjaTrader.NinjaScript.Indicators
 				rowSize = TickSize * rowTicks;
 				fmtNormal = MakeFormat(SharpDX.DirectWrite.FontWeight.Normal, NumberFontSize);
 				fmtBold = MakeFormat(SharpDX.DirectWrite.FontWeight.Bold, NumberFontSize);
+				fmtStats = MakeFormat(SharpDX.DirectWrite.FontWeight.Bold, NumberFontSize + 2);
+				chartTz = NinjaTrader.Core.Globals.GeneralOptions.TimeZoneInfo;
+				try { nyTz = TimeZoneInfo.FindSystemTimeZoneById("Eastern Standard Time"); } catch { nyTz = null; }
 			}
 			else if (State == State.Terminated)
 			{
 				DisposeBrushes();
 				if (fmtNormal != null) { fmtNormal.Dispose(); fmtNormal = null; }
 				if (fmtBold != null) { fmtBold.Dispose(); fmtBold = null; }
+				if (fmtStats != null) { fmtStats.Dispose(); fmtStats = null; }
 			}
 		}
 
@@ -168,6 +174,22 @@ namespace NinjaTrader.NinjaScript.Indicators
 			if (r == "NQ" || r == "MNQ") return 4;     // 1 point per row keeps Nasdaq readable
 			if (r == "RTY" || r == "M2K") return 2;
 			return 1;
+		}
+
+		// New York hours: candles ending after 9:30 and by 16:00 New York time, Monday to Friday.
+		private bool InNyHours(DateTime barTime)
+		{
+			if (nyTz == null || chartTz == null) return true;
+			DateTime ny = TimeZoneInfo.ConvertTime(DateTime.SpecifyKind(barTime, DateTimeKind.Unspecified), chartTz, nyTz);
+			if (ny.DayOfWeek == DayOfWeek.Saturday || ny.DayOfWeek == DayOfWeek.Sunday) return false;
+			return ny.TimeOfDay > new TimeSpan(9, 30, 0) && ny.TimeOfDay <= new TimeSpan(16, 0, 0);
+		}
+
+		// Under the participation threshold for its time of day (New York hours or outside them).
+		private bool LowParticipation(int barIndex, long barVol)
+		{
+			int threshold = InNyHours(Bars.GetTime(barIndex)) ? ParticipationThreshold : ParticipationThresholdOther;
+			return threshold > 0 && barVol < threshold;
 		}
 
 		private static SharpDX.DirectWrite.TextFormat MakeFormat(SharpDX.DirectWrite.FontWeight weight, float size)
@@ -376,19 +398,19 @@ namespace NinjaTrader.NinjaScript.Indicators
 			bool buyFlip = f.Delta > 0 && f.BuyImb >= ShiftMinImbalances;
 			bool sellFlip = f.Delta < 0 && f.SellImb >= ShiftMinImbalances;
 			long barVol = Bars.GetVolume(bar);
-			bool lowPart = ParticipationThreshold > 0 && barVol < ParticipationThreshold;
+			bool lowPart = LowParticipation(bar, barVol);
 			bool usable = !f.Partial;
 			SimpleFont font = new SimpleFont("Arial", 9);
 
 			// ---- trail guides from earlier signals ----
 			if (trailLong > 0)
 			{
-				if (lo <= trailLong) { Mark("PSF_LTX_" + bar, "trail hit", ago, lo - 3 * rowSize, Brushes.Gray, font); trailLong = 0; }
+				if (lo <= trailLong) { Mark("PSF_LTX_" + bar, "LONG: trail hit", ago, lo - 3 * rowSize, Brushes.Gray, font); trailLong = 0; }
 				else if (f.Delta > 0 && cl > prevCl) trailLong = Math.Max(trailLong, lo - TickSize);   // effort produced progress
 			}
 			if (trailShort > 0)
 			{
-				if (hi >= trailShort) { Mark("PSF_STX_" + bar, "trail hit", ago, hi + 3 * rowSize, Brushes.Gray, font); trailShort = 0; }
+				if (hi >= trailShort) { Mark("PSF_STX_" + bar, "SHORT: trail hit", ago, hi + 3 * rowSize, Brushes.Gray, font); trailShort = 0; }
 				else if (f.Delta < 0 && cl < prevCl) trailShort = Math.Min(trailShort, hi + TickSize);
 			}
 
@@ -399,12 +421,12 @@ namespace NinjaTrader.NinjaScript.Indicators
 			if (usable && longState == 0 && newLow && f.Delta < 0)
 			{
 				longState = 1; longExtreme = lo; longLowest = lo; longStateBar = bar; longRetest = false;
-				Mark("PSF_LA_" + bar, "sell aggr.", ago, lo - 3 * rowSize, SellBrush, font);
+				Mark("PSF_LA_" + bar, "LONG: sell aggr.", ago, lo - 3 * rowSize, BuyBrush, font);
 			}
 			else if (usable && longState == 1 && buyFlip)
 			{
 				longState = 2; longStateBar = bar; longRetest = false;
-				Mark("PSF_L1_" + bar, "1st flip: wait", ago, lo - 3 * rowSize, BuyBrush, font);
+				Mark("PSF_L1_" + bar, "LONG: 1st flip, wait", ago, lo - 3 * rowSize, BuyBrush, font);
 			}
 			else if (usable && longState == 2)
 			{
@@ -415,11 +437,11 @@ namespace NinjaTrader.NinjaScript.Indicators
 				{
 					double stop = longLowest - TickSize;
 					if (lowPart)
-						Mark("PSF_L2_" + bar, "2nd flip (low volume)", ago, lo - 3 * rowSize, Brushes.Gray, font);
+						Mark("PSF_L2_" + bar, "LONG: 2nd flip (low volume)", ago, lo - 3 * rowSize, Brushes.Gray, font);
 					else
 					{
 						Draw.ArrowUp(this, "PSF_L2a_" + bar, false, ago, lo - 2 * rowSize, BuyBrush);
-						Mark("PSF_L2_" + bar, "2nd flip  stop " + Instrument.MasterInstrument.FormatPrice(stop), ago, lo - 4 * rowSize, BuyBrush, font);
+						Mark("PSF_L2_" + bar, "LONG: 2nd flip  stop " + Instrument.MasterInstrument.FormatPrice(stop), ago, lo - 4 * rowSize, BuyBrush, font);
 						if (ShowTrail) trailLong = stop;
 						if (SequenceAlerts && State == State.Realtime)
 							Alert("PSF_L2", Priority.Medium, Instrument.MasterInstrument.Name + ": second buyer flip after sellers failed (stop below " + Instrument.MasterInstrument.FormatPrice(stop) + ")",
@@ -437,12 +459,12 @@ namespace NinjaTrader.NinjaScript.Indicators
 			if (usable && shortState == 0 && newHigh && f.Delta > 0)
 			{
 				shortState = 1; shortExtreme = hi; shortHighest = hi; shortStateBar = bar; shortRetest = false;
-				Mark("PSF_SA_" + bar, "buy aggr.", ago, hi + 3 * rowSize, BuyBrush, font);
+				Mark("PSF_SA_" + bar, "SHORT: buy aggr.", ago, hi + 3 * rowSize, SellBrush, font);
 			}
 			else if (usable && shortState == 1 && sellFlip)
 			{
 				shortState = 2; shortStateBar = bar; shortRetest = false;
-				Mark("PSF_S1_" + bar, "1st flip: wait", ago, hi + 3 * rowSize, SellBrush, font);
+				Mark("PSF_S1_" + bar, "SHORT: 1st flip, wait", ago, hi + 3 * rowSize, SellBrush, font);
 			}
 			else if (usable && shortState == 2)
 			{
@@ -453,11 +475,11 @@ namespace NinjaTrader.NinjaScript.Indicators
 				{
 					double stop = shortHighest + TickSize;
 					if (lowPart)
-						Mark("PSF_S2_" + bar, "2nd flip (low volume)", ago, hi + 3 * rowSize, Brushes.Gray, font);
+						Mark("PSF_S2_" + bar, "SHORT: 2nd flip (low volume)", ago, hi + 3 * rowSize, Brushes.Gray, font);
 					else
 					{
 						Draw.ArrowDown(this, "PSF_S2a_" + bar, false, ago, hi + 2 * rowSize, SellBrush);
-						Mark("PSF_S2_" + bar, "2nd flip  stop " + Instrument.MasterInstrument.FormatPrice(stop), ago, hi + 4 * rowSize, SellBrush, font);
+						Mark("PSF_S2_" + bar, "SHORT: 2nd flip  stop " + Instrument.MasterInstrument.FormatPrice(stop), ago, hi + 4 * rowSize, SellBrush, font);
 						if (ShowTrail) trailShort = stop;
 						if (SequenceAlerts && State == State.Realtime)
 							Alert("PSF_S2", Priority.Medium, Instrument.MasterInstrument.Name + ": second seller flip after buyers failed (stop above " + Instrument.MasterInstrument.FormatPrice(stop) + ")",
@@ -552,8 +574,9 @@ namespace NinjaTrader.NinjaScript.Indicators
 			float rowPx = Math.Abs(chartScale.GetYByValue(chartScale.MaxValue - rowSize) - chartScale.GetYByValue(chartScale.MaxValue));
 			bool numbers = rowPx >= MinRowPixels && colW >= MinColumnPixels;
 			float lineH = NumberFontSize + 6;
-			float statsH = ShowStats ? lineH * 2 : 0;
-			float statsTop = ChartPanel.Y + ChartPanel.H - statsH;
+			float statsLineH = NumberFontSize + 10;
+			float statsH = ShowStats ? statsLineH * 2 : 0;
+			float statsTop = ChartPanel.Y + ChartPanel.H - statsH - (ShowStats ? 18 : 0);   // clear of NinjaTrader's copyright line
 			bool anyTickRule = false, anyQuotes = false, anyPartial = false;
 
 			lock (sync)
@@ -578,7 +601,7 @@ namespace NinjaTrader.NinjaScript.Indicators
 					long barVol = Bars.GetVolume(idx);
 					bool partial = f.Final ? f.Partial : f.Volume < barVol * 0.98;
 					if (partial) anyPartial = true;
-					bool lowPart = ParticipationThreshold > 0 && f.Final && barVol < ParticipationThreshold;
+					bool lowPart = f.Final && LowParticipation(idx, barVol);
 					long poc = f.Final ? f.PocKey : PocOf(f);
 					long maxRow = 1;
 					foreach (Row r in f.Rows.Values) maxRow = Math.Max(maxRow, r.BidQ + r.AskQ);
@@ -643,12 +666,20 @@ namespace NinjaTrader.NinjaScript.Indicators
 					if (ShowStats)
 					{
 						long delta = f.Final ? f.Delta : (tick ? f.DeltaT : f.DeltaQ);
-						dxBack.Opacity = 0.65f;
-						RenderTarget.FillRectangle(new SharpDX.RectangleF(x - barDist / 2, statsTop, barDist, statsH), dxBack);
+						float cellW = Math.Max(4f, barDist - 2f);
+						dxBack.Opacity = 0.8f;
+						RenderTarget.FillRectangle(new SharpDX.RectangleF(x - cellW / 2, statsTop, cellW, statsH), dxBack);
 						dxBack.Opacity = 1f;
+						SharpDX.Direct2D1.Brush deltaBrush = delta > 0 ? dxBuy : delta < 0 ? dxSell : dxText;
+						if (delta != 0)
+						{
+							deltaBrush.Opacity = 0.16f;     // tint the delta cell green / red
+							RenderTarget.FillRectangle(new SharpDX.RectangleF(x - cellW / 2, statsTop, cellW, statsLineH), deltaBrush);
+							deltaBrush.Opacity = 1f;
+						}
 						string ds = (delta > 0 ? "+" : "") + delta.ToString("N0", CultureInfo.InvariantCulture) + (partial ? "*" : "");
-						DrawCell(ds, new SharpDX.RectangleF(x - barDist / 2, statsTop, barDist, lineH), false, delta > 0 ? dxBuy : delta < 0 ? dxSell : dxText, SharpDX.DirectWrite.TextAlignment.Center, partial ? 0.6f : 1f);
-						DrawCell(barVol.ToString("N0", CultureInfo.InvariantCulture), new SharpDX.RectangleF(x - barDist / 2, statsTop + lineH, barDist, lineH), false, lowPart ? dxDim : dxText, SharpDX.DirectWrite.TextAlignment.Center, 1f);
+						DrawStat(ds, new SharpDX.RectangleF(x - cellW / 2, statsTop, cellW, statsLineH), deltaBrush, partial ? 0.6f : 1f);
+						DrawStat(barVol.ToString("N0", CultureInfo.InvariantCulture), new SharpDX.RectangleF(x - cellW / 2, statsTop + statsLineH, cellW, statsLineH), lowPart ? dxDim : dxText, 1f);
 					}
 				}
 			}
@@ -713,6 +744,15 @@ namespace NinjaTrader.NinjaScript.Indicators
 			}
 		}
 
+		private void DrawStat(string text, SharpDX.RectangleF rect, SharpDX.Direct2D1.Brush brush, float opacity)
+		{
+			SharpDX.DirectWrite.TextFormat fmt = fmtStats ?? fmtBold;
+			fmt.TextAlignment = SharpDX.DirectWrite.TextAlignment.Center;
+			brush.Opacity = opacity;
+			RenderTarget.DrawText(text, fmt, rect, brush);
+			brush.Opacity = 1f;
+		}
+
 		private void DrawCell(string text, SharpDX.RectangleF rect, bool bold, SharpDX.Direct2D1.Brush brush, SharpDX.DirectWrite.TextAlignment align, float opacity)
 		{
 			SharpDX.DirectWrite.TextFormat fmt = bold ? fmtBold : fmtNormal;
@@ -747,10 +787,14 @@ namespace NinjaTrader.NinjaScript.Indicators
 		public bool ShowStats { get; set; }
 
 		[Range(0, int.MaxValue)]
-		[Display(Name = "Participation threshold (contracts per candle, 0 = off)", Description = "Candles with less volume give no entry signal (and are greyed out if the setting below is on). Chris Creamer: about 20,000 per 5-minute MNQ candle.", Order = 8, GroupName = "1. Footprint")]
+		[Display(Name = "Participation threshold, New York hours (contracts per candle, 0 = off)", Description = "For candles ending between 9:30 and 16:00 New York time. Candles with less volume give no entry signal (and are greyed out if that setting is on). Chris Creamer: about 20,000 per 5-minute MNQ candle.", Order = 8, GroupName = "1. Footprint")]
 		public int ParticipationThreshold { get; set; }
 
-		[Display(Name = "Grey out low-participation candles", Description = "Fade the numbers of candles under the participation threshold.", Order = 9, GroupName = "1. Footprint")]
+		[Range(0, int.MaxValue)]
+		[Display(Name = "Participation threshold, outside New York hours (0 = off)", Description = "For candles outside 9:30-16:00 New York time (Asia, London, after the cash close). 0 = no threshold, so those candles can give signals.", Order = 9, GroupName = "1. Footprint")]
+		public int ParticipationThresholdOther { get; set; }
+
+		[Display(Name = "Grey out low-participation candles", Description = "Fade the numbers of candles under the participation threshold.", Order = 10, GroupName = "1. Footprint")]
 		public bool DimLowParticipation { get; set; }
 
 		[Range(1.01, 100)]
@@ -775,7 +819,7 @@ namespace NinjaTrader.NinjaScript.Indicators
 		[Display(Name = "Extend stacks (candles)", Order = 6, GroupName = "2. Imbalances (bold numbers)")]
 		public int StackExtendBars { get; set; }
 
-		[Display(Name = "Entry sequence markers", Description = "sell aggr. -> 1st flip: wait -> 2nd flip (arrow). Mirrored for shorts.", Order = 1, GroupName = "3. Creamer entry sequence")]
+		[Display(Name = "Entry sequence markers", Description = "LONG: sell aggr. -> LONG: 1st flip, wait -> LONG: 2nd flip (arrow). SHORT: the mirror image. Long-setup labels are green below the candle, short-setup labels red above it.", Order = 1, GroupName = "3. Creamer entry sequence")]
 		public bool ShowSequence { get; set; }
 
 		[Range(2, 100)]
