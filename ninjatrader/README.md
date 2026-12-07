@@ -63,6 +63,10 @@ chart, light label colours are darkened automatically.
    - If errors appear at the bottom of the editor, take a screenshot of that error list
      and send it to Claude. It was written without access to NinjaTrader, so a first
      compile may need a fix or two.
+   - When it compiles a new file, NinjaTrader adds its own block called "NinjaScript generated
+     code" at the bottom. That is normal; the files here leave that block out so it only
+     appears once. Errors such as *already contains a definition for 'cache...'* mean a file
+     has the block twice (an old copy): download the file again, replace it, and press F5.
 4. Open an MNQ chart (5 minute is a good start). Right-click the chart -> **Indicators**
    -> find **PropSim Levels** -> **Add** -> **OK**.
 
