@@ -2,7 +2,7 @@
   "version": 1,
   "market": "MNQ",
   "priceSource": "Yahoo Finance NQ=F daily bars (CME E-mini Nasdaq-100 futures; MNQ has the same price)",
-  "generatedAt": "2026-12-05T22:17:23-05:00",
+  "generatedAt": "2026-12-06T22:33:43-05:00",
   "session": {
     "tradingDay": "2026-12-07",
     "start": "2026-12-06T18:00:00-05:00",
@@ -10,22 +10,22 @@
   },
   "levels": [
     {
-      "price": 27737.0,
+      "price": 27119.5,
       "label": "PD High",
       "kind": "resistance",
-      "why": "Previous trading day's high (Fri 04 Dec)."
+      "why": "Previous trading day's high (Sun 06 Dec)."
     },
     {
-      "price": 26818.75,
+      "price": 26621.5,
       "label": "PD Low",
       "kind": "support",
-      "why": "Previous trading day's low (Fri 04 Dec)."
+      "why": "Previous trading day's low (Sun 06 Dec)."
     },
     {
-      "price": 26937.75,
+      "price": 26862.0,
       "label": "PD Close",
       "kind": "reference",
-      "why": "Previous trading day's settlement-time close (Fri 04 Dec)."
+      "why": "Previous trading day's settlement-time close (Sun 06 Dec)."
     },
     {
       "price": 27792.75,
@@ -34,7 +34,7 @@
       "why": "High of the week of Mon 30 Nov."
     },
     {
-      "price": 26768.25,
+      "price": 26621.5,
       "label": "Prev Week Low",
       "kind": "support",
       "why": "Low of the week of Mon 30 Nov."
@@ -52,18 +52,159 @@
       "why": "Low of November 2026."
     }
   ],
-  "atr14": 994.54,
+  "atr14": 955.5,
   "riskInterval": {
     "product": "NQ / MNQ",
     "manual": 291.75,
     "manualDate": "2026-11-26",
-    "estimate": 259.0,
+    "estimate": 257.0,
     "method": "price x stdev(20 daily log returns) x calibration factor",
     "factor": 0.3669,
     "calibratedOn": 2,
     "note": "Estimate, not the trader's number. The manual value is the last one he showed."
   },
-  "events": [],
+  "events": [
+    {
+      "time": "2026-12-07T08:30:00-05:00",
+      "timeNY": "Mon 8:30 AM",
+      "currency": "EUR",
+      "title": "ECB President-Designate Hernandez de Cos Speaks",
+      "impact": "High",
+      "forecast": null,
+      "previous": null,
+      "inSession": true
+    },
+    {
+      "time": "2026-12-07T22:30:00-05:00",
+      "timeNY": "Mon 10:30 PM",
+      "currency": "AUD",
+      "title": "Cash Rate",
+      "impact": "High",
+      "forecast": "4.85%",
+      "previous": "4.85%",
+      "inSession": false
+    },
+    {
+      "time": "2026-12-07T22:30:00-05:00",
+      "timeNY": "Mon 10:30 PM",
+      "currency": "AUD",
+      "title": "RBA Rate Statement",
+      "impact": "High",
+      "forecast": null,
+      "previous": null,
+      "inSession": false
+    },
+    {
+      "time": "2026-12-07T23:30:00-05:00",
+      "timeNY": "Mon 11:30 PM",
+      "currency": "AUD",
+      "title": "RBA Press Conference",
+      "impact": "High",
+      "forecast": null,
+      "previous": null,
+      "inSession": false
+    },
+    {
+      "time": "2026-12-09T14:00:00-05:00",
+      "timeNY": "Wed 2:00 PM",
+      "currency": "USD",
+      "title": "Federal Funds Rate",
+      "impact": "High",
+      "forecast": "4.25%",
+      "previous": "4.00%",
+      "inSession": false
+    },
+    {
+      "time": "2026-12-09T14:00:00-05:00",
+      "timeNY": "Wed 2:00 PM",
+      "currency": "USD",
+      "title": "FOMC Economic Projections",
+      "impact": "High",
+      "forecast": null,
+      "previous": null,
+      "inSession": false
+    },
+    {
+      "time": "2026-12-09T14:00:00-05:00",
+      "timeNY": "Wed 2:00 PM",
+      "currency": "USD",
+      "title": "FOMC Statement",
+      "impact": "High",
+      "forecast": null,
+      "previous": null,
+      "inSession": false
+    },
+    {
+      "time": "2026-12-09T14:30:00-05:00",
+      "timeNY": "Wed 2:30 PM",
+      "currency": "USD",
+      "title": "FOMC Press Conference",
+      "impact": "High",
+      "forecast": null,
+      "previous": null,
+      "inSession": false
+    },
+    {
+      "time": "2026-12-10T08:30:00-05:00",
+      "timeNY": "Thu 8:30 AM",
+      "currency": "USD",
+      "title": "Core CPI m/m",
+      "impact": "High",
+      "forecast": "0.2%",
+      "previous": "0.3%",
+      "inSession": false
+    },
+    {
+      "time": "2026-12-10T08:30:00-05:00",
+      "timeNY": "Thu 8:30 AM",
+      "currency": "USD",
+      "title": "Core CPI y/y",
+      "impact": "High",
+      "forecast": "2.9%",
+      "previous": "2.6%",
+      "inSession": false
+    },
+    {
+      "time": "2026-12-10T08:30:00-05:00",
+      "timeNY": "Thu 8:30 AM",
+      "currency": "USD",
+      "title": "CPI m/m",
+      "impact": "High",
+      "forecast": "-0.1%",
+      "previous": "0.4%",
+      "inSession": false
+    },
+    {
+      "time": "2026-12-10T08:30:00-05:00",
+      "timeNY": "Thu 8:30 AM",
+      "currency": "USD",
+      "title": "CPI y/y",
+      "impact": "High",
+      "forecast": "3.7%",
+      "previous": "3.7%",
+      "inSession": false
+    },
+    {
+      "time": "2026-12-11T02:00:00-05:00",
+      "timeNY": "Fri 2:00 AM",
+      "currency": "GBP",
+      "title": "GDP m/m",
+      "impact": "High",
+      "forecast": "0.1%",
+      "previous": "0.2%",
+      "inSession": false
+    },
+    {
+      "time": "2026-12-11T14:00:00-05:00",
+      "timeNY": "Fri 2:00 PM",
+      "currency": "USD",
+      "title": "FOMC Member Waller Speaks",
+      "impact": "Medium",
+      "forecast": null,
+      "previous": null,
+      "inSession": false
+    }
+  ],
   "recap": null,
   "recapNote": "The recap and the 'why' notes are added by the daily Claude research run."
 }
