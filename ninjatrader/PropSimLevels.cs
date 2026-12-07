@@ -643,7 +643,7 @@ namespace NinjaTrader.NinjaScript.Indicators
 				var notes = f.Levels.Where(l => !string.IsNullOrWhiteSpace(l.Note)).Take(4).ToList();
 				foreach (Lvl l in notes) sb.AppendLine(string.Format("{0} {1}: {2}", l.Label, Instrument.MasterInstrument.FormatPrice(l.Price), Wrap(l.Note, 60)));
 				double est = FileRi();
-				if (est > 0) sb.AppendLine(string.Format("RI: in use {0}{1} / file: his last {2} ({3}), est. {4}", ManualRi(), pastedRi > 0 ? " (pasted)" : "", f.RiManual, f.RiManualDate ?? "?", est));
+				if (est > 0) sb.AppendLine(string.Format("RI: in use {0}{1} / file: trader's last {2} ({3}), est. {4}", ManualRi(), pastedRi > 0 ? " (pasted)" : "", f.RiManual, f.RiManualDate ?? "?", est));
 			}
 			Draw.TextFixed(this, "PSL_RECAP", sb.ToString().TrimEnd(), TextPosition.TopLeft, Brushes.White, recapFont, Brushes.Transparent, RecapBackBrush, 70);
 			Track("PSL_RECAP");
