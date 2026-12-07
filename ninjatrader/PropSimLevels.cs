@@ -1208,6 +1208,9 @@ namespace NinjaTrader.NinjaScript.Indicators
 						menu.Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom;
 						menu.IsOpen = true;
 					};
+					// Never moved into the toolbar's overflow (the small arrow at its right end): if space is short,
+					// NinjaTrader's own icons move there instead, so this button always stays in view.
+					System.Windows.Controls.ToolBar.SetOverflowMode(b, System.Windows.Controls.OverflowMode.Never);
 					menuButton = b;
 					chartWindow.MainMenu.Add(b);
 				}

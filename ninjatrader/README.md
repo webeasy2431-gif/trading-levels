@@ -26,8 +26,9 @@ Draws on your MNQ chart:
 Every feature can be switched on and off: checkboxes in the indicator settings, or the
 **PropSim ▾** button the indicator adds to the chart toolbar. Click it for a tick list (Levels,
 VARIS, S/R, Trend, Fib, Gaps, File, Recap, News, Paste); click a line to switch that part on or
-off. The list stays open, so you can change several, then click on the chart to close it. It is
-one small button so it fits on the toolbar even when two charts share the screen. The indicator
+off. The list stays open, so you can change several, then click on the chart to close it. It always
+stays on the toolbar: if a narrow chart runs out of room, NinjaTrader's own icons move under the
+small arrow at the toolbar's right end instead. The indicator
 only draws; it never places or changes orders.
 
 **Which line is which.** Orange lines (Levels in the list) are worked out from the candles loaded
@@ -42,6 +43,8 @@ order, pushed apart so they never overlap; a short line joins a label to its lev
 to move. When two levels land on the same price they share one label, e.g. "PD Low / Prev Week
 Low". If the labels cover your newest candles, give the chart more empty space on the right:
 right-click the chart -> **Properties** -> **Right side margin** (e.g. 200), or drag the chart left.
+This matters most on a footprint chart, where the labels would otherwise sit on the last
+candle's numbers.
 
 **White or black chart:** both indicators work on either. Change the background with
 right-click the chart -> **Properties** -> **Chart background**, and set **Chart text** to a light
