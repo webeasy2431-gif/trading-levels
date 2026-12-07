@@ -106,6 +106,7 @@ namespace NinjaTrader.NinjaScript.Indicators
 		private volatile List<LabelSlot> renderLabels = new List<LabelSlot>();
 		private Brush[] origPlotBrushes;
 		private SimpleFont recapFont;
+		private volatile string recapText;   // recap / news box text; drawn in OnRender under the indicator-name line
 		private SharpDX.DirectWrite.TextFormat labelFormat;
 		private readonly Dictionary<Brush, SharpDX.Direct2D1.Brush> dxBrushes = new Dictionary<Brush, SharpDX.Direct2D1.Brush>();
 		private System.Windows.Media.Color dxMadeFor;
@@ -565,7 +566,7 @@ namespace NinjaTrader.NinjaScript.Indicators
 			}
 
 			if (ShowNews && f != null) DrawNews(f);
-			if (ShowRecap) DrawRecap(f);
+			if (ShowRecap) DrawRecap(f); else recapText = null;
 			if (EnableAlerts && State == State.Realtime) CheckAlerts(alertables);
 
 			// Remove whatever was drawn last time but not now (features switched off, levels gone).
@@ -737,8 +738,7 @@ namespace NinjaTrader.NinjaScript.Indicators
 				double est = FileRi();
 				if (est > 0) sb.AppendLine(string.Format("RI: in use {0}{1} / file: trader's last {2} ({3}), est. {4}", ManualRi(), pastedRi > 0 ? " (pasted)" : "", f.RiManual, f.RiManualDate ?? "?", est));
 			}
-			Draw.TextFixed(this, "PSL_RECAP", sb.ToString().TrimEnd(), TextPosition.TopLeft, Brushes.White, recapFont, Brushes.Transparent, RecapBackBrush, 70);
-			Track("PSL_RECAP");
+			recapText = sb.ToString().TrimEnd();
 		}
 
 		// When the daily file was made, in New York time.
@@ -1007,10 +1007,41 @@ namespace NinjaTrader.NinjaScript.Indicators
 				double[] live = LiveValues(out forming);
 				if (live != null) DrawLiveSegments(chartControl, chartScale, live, forming);
 				DrawLabelColumn(chartControl, chartScale, live);
+				DrawRecapBox(chartControl);
 			}
 			catch (Exception e)
 			{
 				if (!renderErrorShown) { renderErrorShown = true; Print("PropSim Levels: could not draw labels: " + e.Message); }
+			}
+		}
+
+		// The recap / news box, top left, starting just below the line where NinjaTrader prints the
+		// indicator names, so the two never overlap. The text wraps to the chart's width.
+		private void DrawRecapBox(ChartControl cc)
+		{
+			string text = recapText;
+			if (!ShowRecap || string.IsNullOrEmpty(text) || recapFont == null) return;
+			float top = ChartPanel.Y + 24;
+			SimpleFont nameFont = cc.Properties.LabelFont;
+			if (nameFont != null)
+			{
+				using (SharpDX.DirectWrite.TextFormat nf = nameFont.ToDirectWriteTextFormat())
+				using (SharpDX.DirectWrite.TextLayout nl = new SharpDX.DirectWrite.TextLayout(Core.Globals.DirectWriteFactory, "Ag", nf, 1000, 200))
+					top = ChartPanel.Y + nl.Metrics.Height + 10;
+			}
+			float x = ChartPanel.X + 6;
+			using (SharpDX.DirectWrite.TextFormat tf = recapFont.ToDirectWriteTextFormat())
+			using (SharpDX.DirectWrite.TextLayout layout = new SharpDX.DirectWrite.TextLayout(Core.Globals.DirectWriteFactory, text, tf,
+				Math.Max(60f, ChartPanel.W - 24f), Math.Max(20f, ChartPanel.Y + ChartPanel.H - top)))
+			{
+				if (!IsHidden(RecapBackBrush))
+				{
+					SharpDX.Direct2D1.Brush back = LineDx(RecapBackBrush);
+					back.Opacity = 0.7f;
+					RenderTarget.FillRectangle(new SharpDX.RectangleF(x - 4, top - 3, layout.Metrics.Width + 8, layout.Metrics.Height + 6), back);
+					back.Opacity = 1f;
+				}
+				RenderTarget.DrawTextLayout(new SharpDX.Vector2(x, top), layout, LineDx(Brushes.White), SharpDX.Direct2D1.DrawTextOptions.NoSnap);
 			}
 		}
 
