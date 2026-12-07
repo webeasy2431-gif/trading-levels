@@ -40,6 +40,7 @@ namespace NinjaTrader.NinjaScript.Indicators
 	public enum PslVwapAnchor { SixPmNewYork, MidnightNewYork, SevenLondon, EightLondon, NineThirtyNewYork }
 	public enum PslRiSource { Manual, DailyFileEstimate, ShowBoth }
 	public enum PslNyOpen { Auto, EightTwentyNewYork, NineThirtyNewYork }
+	public enum PslDdCentre { PreviousClose, Vwap }
 
 	public class PropSimLevels : Indicator
 	{
@@ -58,9 +59,14 @@ namespace NinjaTrader.NinjaScript.Indicators
 		private double orHigh, orLow; private bool orAny, orDone;
 		private double cumPV, cumV; private bool vwapActive; private int vwapStartBar = -1;
 		private DateTime lastNy;
+		// DD band centre: the previous session's last price on this chart (5 PM New York close).
+		private double ddCentre; private bool ddCentreValid;
+		// VWAP +/- RI: the outer edge of the shaded zone (the DD lines themselves can be flat).
+		private Series<double> zoneUp, zoneDn;
 
 		// Last closed bar's VWAP sums, so OnRender can extend VWAP and the bands to the forming candle.
-		private class VwapSnap { public int Bar; public double CumPV, CumV, Vwap; public DateTime SessionEnd; }
+		// FlatDd: the DD lines (plots 3 to 6) are flat, so they do not move with the live VWAP.
+		private class VwapSnap { public int Bar; public double CumPV, CumV, Vwap; public DateTime SessionEnd; public bool FlatDd; }
 		private volatile VwapSnap vwapSnap;
 
 		// Opening gaps: last session's close to this session's 6 PM open (NDOG); Friday's close to Sunday's open (NWOG).
@@ -145,6 +151,7 @@ namespace NinjaTrader.NinjaScript.Indicators
 				VwapAnchor = PslVwapAnchor.SixPmNewYork;
 				ShowInnerBands = true; ShowDdBands = true; ShowThirdBands = true; ShowZoneShading = true; ShowBandLabels = true;
 				RiSource = PslRiSource.Manual;
+				DdCentre = PslDdCentre.PreviousClose;
 
 				// Levels
 				NyOpenTime = PslNyOpen.Auto;
@@ -197,6 +204,8 @@ namespace NinjaTrader.NinjaScript.Indicators
 				recapFont = new SimpleFont("Arial", 11);
 				origPlotBrushes = new Brush[Plots.Length];
 				for (int i = 0; i < Plots.Length; i++) origPlotBrushes[i] = Plots[i].Brush;
+				zoneUp = new Series<double>(this, MaximumBarsLookBack.Infinite);
+				zoneDn = new Series<double>(this, MaximumBarsLookBack.Infinite);
 				StartFileTimer();
 			}
 			else if (State == State.Historical)
@@ -267,6 +276,13 @@ namespace NinjaTrader.NinjaScript.Indicators
 				case "6J": case "MJY": return Ri6J;
 				default: return RiOther;
 			}
+		}
+
+		// The RI the bands use: the daily file's estimate when chosen and available, otherwise the manual / pasted value.
+		private double RiInUse()
+		{
+			double est = FileRi();
+			return RiSource == PslRiSource.DailyFileEstimate && est > 0 ? est : ManualRi();
 		}
 
 		// The daily file currently estimates NQ / MNQ only.
@@ -358,6 +374,10 @@ namespace NinjaTrader.NinjaScript.Indicators
 					|| (dayFirstNy.DayOfWeek == DayOfWeek.Sunday && dayFirstNy.TimeOfDay >= TimeSpan.FromHours(18));
 				prevHigh = dayHigh; prevLow = dayLow; prevClose = lastClose;
 			}
+			// DD band centre: the previous session's last price. Only when that session is on the chart and no
+			// more than a weekend / holiday passed since its last bar (otherwise a day of data is missing).
+			ddCentreValid = curDay != DateTime.MinValue && sessionStartBar >= 0 && breakHours >= 0 && breakHours <= 80;
+			ddCentre = ddCentreValid ? lastClose : 0;
 			curDay = td;
 			sessionStartBar = CurrentBar;
 			dayFirstNy = ny;
@@ -385,23 +405,28 @@ namespace NinjaTrader.NinjaScript.Indicators
 		private void UpdateVwap()
 		{
 			if (!vwapActive && Time[0] > vwapAnchorT) { vwapActive = true; cumPV = 0; cumV = 0; vwapStartBar = CurrentBar; }
-			if (!vwapActive) { for (int i = 0; i < Values.Length; i++) Values[i].Reset(); vwapSnap = null; return; }
+			if (!vwapActive) { for (int i = 0; i < Values.Length; i++) Values[i].Reset(); zoneUp.Reset(); zoneDn.Reset(); vwapSnap = null; return; }
 			double typical = (High[0] + Low[0] + Close[0]) / 3.0;
 			double v = Math.Max(1, Volume[0]);
 			cumPV += typical * v; cumV += v;
 			double vwap = cumPV / cumV;
 			if (ShowVwap) Values[0][0] = vwap; else Values[0].Reset();
-			vwapSnap = new VwapSnap { Bar = CurrentBar, CumPV = cumPV, CumV = cumV, Vwap = vwap, SessionEnd = sessionEndT };
+			bool flatDd = DdCentre == PslDdCentre.PreviousClose;
+			vwapSnap = new VwapSnap { Bar = CurrentBar, CumPV = cumPV, CumV = cumV, Vwap = vwap, SessionEnd = sessionEndT, FlatDd = flatDd };
 
-			double manual = ManualRi(), est = FileRi();
-			double ri = RiSource == PslRiSource.DailyFileEstimate && est > 0 ? est : manual;
+			double est = FileRi();
+			double ri = RiInUse();
+			// DD lines: flat at the previous session's last price +/- RI, or VWAP +/- RI (the old way).
+			// Flat lines need the previous session on the chart; without it they are not drawn.
+			double ddMid = !flatDd ? vwap : ddCentreValid ? ddCentre : double.NaN;
 			if (ShowVarisBands && ri > 0)
 			{
 				if (ShowInnerBands) { Values[1][0] = vwap + 0.5 * ri; Values[2][0] = vwap - 0.5 * ri; } else { Values[1].Reset(); Values[2].Reset(); }
-				if (ShowDdBands) { Values[3][0] = vwap + ri; Values[4][0] = vwap - ri; } else { Values[3].Reset(); Values[4].Reset(); }
+				if (ShowDdBands && !double.IsNaN(ddMid)) { Values[3][0] = ddMid + ri; Values[4][0] = ddMid - ri; } else { Values[3].Reset(); Values[4].Reset(); }
+				zoneUp[0] = vwap + ri; zoneDn[0] = vwap - ri;
 			}
-			else { Values[1].Reset(); Values[2].Reset(); Values[3].Reset(); Values[4].Reset(); }
-			if (ShowVarisBands && RiSource == PslRiSource.ShowBoth && est > 0) { Values[5][0] = vwap + est; Values[6][0] = vwap - est; }
+			else { Values[1].Reset(); Values[2].Reset(); Values[3].Reset(); Values[4].Reset(); zoneUp.Reset(); zoneDn.Reset(); }
+			if (ShowVarisBands && RiSource == PslRiSource.ShowBoth && est > 0 && !double.IsNaN(ddMid)) { Values[5][0] = ddMid + est; Values[6][0] = ddMid - est; }
 			else { Values[5].Reset(); Values[6].Reset(); }
 			if (ShowVarisBands && ShowThirdBands && ri > 0)
 			{
@@ -515,16 +540,19 @@ namespace NinjaTrader.NinjaScript.Indicators
 			}
 			if (ShowGaps) DrawGaps();
 
-			// VARIS zones and labels.
-			if (ShowVarisBands && vwapActive && vwapStartBar >= 0 && Values[3].IsValidDataPoint(0))
+			// VARIS zones and labels. The shaded zone is VWAP +/- 0.5 to 1 RI; the DD lines can be flat.
+			if (ShowVarisBands && vwapActive && vwapStartBar >= 0 && zoneUp.IsValidDataPoint(0))
 			{
 				int ago = Math.Max(1, CurrentBar - vwapStartBar);
 				if (ShowZoneShading && ShowInnerBands && ShowDdBands && CurrentBar - vwapStartBar >= 1)
 				{
-					Draw.Region(this, "PSL_ZU", ago, 0, Values[1], Values[3], Brushes.Transparent, ZoneBrush, 15);
-					Draw.Region(this, "PSL_ZL", ago, 0, Values[2], Values[4], Brushes.Transparent, ZoneBrush, 15);
+					Draw.Region(this, "PSL_ZU", ago, 0, Values[1], zoneUp, Brushes.Transparent, ZoneBrush, 15);
+					Draw.Region(this, "PSL_ZL", ago, 0, Values[2], zoneDn, Brushes.Transparent, ZoneBrush, 15);
 					Track("PSL_ZU"); Track("PSL_ZL");
 				}
+			}
+			if (ShowVarisBands && vwapActive && vwapStartBar >= 0 && Values[3].IsValidDataPoint(0))
+			{
 				if (ShowBandLabels && ShowDdBands)
 				{
 					AddMovingLabel(new LabelSlot { Labels = "DD Band", Price = Values[3][0], Brush = origPlotBrushes != null ? origPlotBrushes[3] : Plots[3].Brush, StartBar = vwapStartBar, Plot = 3 });
@@ -737,6 +765,14 @@ namespace NinjaTrader.NinjaScript.Indicators
 				foreach (Lvl l in notes) sb.AppendLine(string.Format("{0} {1}: {2}", l.Label, Instrument.MasterInstrument.FormatPrice(l.Price), Wrap(l.Note, 60)));
 				double est = FileRi();
 				if (est > 0) sb.AppendLine(string.Format("RI: in use {0}{1} / file: trader's last {2} ({3}), est. {4}", ManualRi(), pastedRi > 0 ? " (pasted)" : "", f.RiManual, f.RiManualDate ?? "?", est));
+			}
+			if (ShowVarisBands && ShowDdBands && DdCentre == PslDdCentre.PreviousClose)
+			{
+				double ri = RiInUse();
+				if (sb.Length > 0 && sb[sb.Length - 1] != '\n') sb.AppendLine();
+				if (!ddCentreValid) sb.AppendLine("DD Band: not drawn; the previous session's close is not on this chart (load more days).");
+				else if (ri > 0)
+					sb.AppendLine(string.Format(CultureInfo.InvariantCulture, "DD Band: {0:0.00} / {1:0.00} = previous close {2:0.00} +/- RI {3}", ddCentre + ri, ddCentre - ri, ddCentre, ri));
 			}
 			recapText = sb.ToString().TrimEnd();
 		}
@@ -1058,7 +1094,11 @@ namespace NinjaTrader.NinjaScript.Indicators
 			double vwap = (s.CumPV + typical * v) / (s.CumV + v);
 			double[] live = new double[Values.Length];
 			for (int i = 0; i < live.Length; i++)
-				live[i] = Values[i].IsValidDataPointAt(s.Bar) ? vwap + (Values[i].GetValueAt(s.Bar) - s.Vwap) : double.NaN;
+			{
+				if (!Values[i].IsValidDataPointAt(s.Bar)) live[i] = double.NaN;
+				else if (s.FlatDd && i >= 3 && i <= 6) live[i] = Values[i].GetValueAt(s.Bar);     // flat DD lines do not follow VWAP
+				else live[i] = vwap + (Values[i].GetValueAt(s.Bar) - s.Vwap);
+			}
 			return live;
 		}
 
@@ -1323,6 +1363,7 @@ namespace NinjaTrader.NinjaScript.Indicators
 		[Display(Name = "Band price labels", Order = 4, GroupName = "5. VARIS - Band visibility")] public bool ShowBandLabels { get; set; }
 		[Display(Name = "Live VWAP and bands on the forming candle", Description = "Extends VWAP and the bands to the candle that is still forming (drawn slightly faded). Closed candles are not changed.", Order = 7, GroupName = "5. VARIS - Band visibility")] public bool LiveBands { get; set; }
 		[Display(Name = "RI source", Description = "Manual = your numbers. Daily file estimate = calibrated estimate from the daily file (NQ / MNQ). Show both = estimate drawn dashed beside yours.", Order = 5, GroupName = "5. VARIS - Band visibility")] public PslRiSource RiSource { get; set; }
+		[Display(Name = "DD bands centre", Description = "Previous close = flat lines at the previous session's last price (5 PM New York) plus and minus the RI, the way the trader's published DD lines are drawn. Vwap = the lines follow VWAP plus and minus the RI (the old way). The shaded zone and the other bands always follow VWAP.", Order = 8, GroupName = "5. VARIS - Band visibility")] public PslDdCentre DdCentre { get; set; }
 
 		[Display(Name = "New York opening range start", Order = 1, GroupName = "6. Levels")] public PslNyOpen NyOpenTime { get; set; }
 		[Display(Name = "Paste levels", Description = "e.g. RI 291.75, MHP 26684.28, WHP 26807.91 (label then price; separate with commas, semicolons or new lines). 'RI' sets the VARIS risk interval for this chart instead of drawing a line.", Order = 2, GroupName = "6. Levels")] public string PasteLevels { get; set; }

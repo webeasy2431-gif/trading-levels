@@ -16,8 +16,9 @@ Jump to: [PropSim Footprint](#propsim-footprint) · [PropSim Velocity](#propsim-
 Draws on your MNQ chart:
 
 - **Session levels:** previous day high / low / close, Asian range (6 PM New York to 07:00 London, "forming" until then), London open (08:00 London), optional London session range, New York opening range (9:30 to 10:00 New York for index futures, 8:20 to 8:50 for others).
-- **Session VWAP with VARIS-style bands:** bands at 1/3, 1/2 and 2/3 of the risk interval and the DD bands at a full risk interval from VWAP, with the zone between 1/2 and 1 shaded. The settings mirror the trader's VARIS V3.0 panel (same groups and defaults: NQ / MNQ 272.5, ES / MES 70.25, GC / MGC 24.1 ...).
-  VWAP and the bands also follow the candle that is still forming: the last short piece (slightly faded) moves with each trade, and the DD Band labels show those live values. Candles that have closed keep the values they had when they closed.
+- **Session VWAP with VARIS-style bands:** bands at 1/3, 1/2 and 2/3 of the risk interval from VWAP, with the zone between 1/2 and 1 risk interval from VWAP shaded. The settings mirror the trader's VARIS V3.0 panel (same groups and defaults: NQ / MNQ 272.5, ES / MES 70.25, GC / MGC 24.1 ...).
+  VWAP and the bands also follow the candle that is still forming: the last short piece (slightly faded) moves with each trade. Candles that have closed keep the values they had when they closed.
+- **DD bands:** two flat lines all session at the **previous session's last price** (the last trade on your chart before the 5 PM New York close) **plus and minus the risk interval**. That is how the trader's published DD lines are drawn: for 7 Dec they were 26,925.00 +/- 295.22 = 27,220.22 / 26,629.78, and 26,925.00 is inside NQ's last minute on Friday (26,918.75 to 26,937.75); for 24 Nov his lower line was 26,572.50 = NQ's last price before the 5 PM close on 23 Nov (26,845.00, not that day's settlement of 26,808.00) - 272.50. The info box shows the numbers ("DD Band: upper / lower = previous close +/- RI"). On an MNQ chart the centre is MNQ's last price, which is usually within a point of NQ's but was 3.5 points lower on Friday 4 Dec (26,921.50) after a fast last minute; for his exact lines put the indicator on an NQ chart or paste his numbers (`DD 27220.22, DD 26629.78`). The lines need the previous session on the chart. To go back to the old VWAP +/- RI lines: settings -> **5. VARIS - Band visibility -> DD bands centre -> Vwap**.
 - **Support / resistance** from swing highs and lows (merged when close together, labelled with how many times price turned there), and **trendlines** through the last two higher lows / lower highs (removed once broken).
 - **Opening gaps** (purple, Gaps in the PropSim list): the **6 PM open**, the **NWOG** (new week opening gap: Friday's last price to Sunday's 6 PM open, this week's and last week's) and the **NDOG** (new day opening gap: the previous session's last price to today's 6 PM open), drawn as shaded boxes with a line at each edge and, when the gap is wider than 8 ticks, a dotted line halfway. Worked out from your chart's own candles.
 - **Daily file** (`daily/latest.json` in this repo, refreshed every 10 minutes): weekly / monthly levels, news times shaded on the chart, and the **recap box** with the day's research, next releases with a countdown and why the key levels matter. The box shows when the file was made (New York time) and warns if the file's previous-day high / low and your chart's differ by more than 8 ticks. The file's prices are NQ / MNQ, so its levels are only drawn on NQ and MNQ charts.
@@ -77,7 +78,8 @@ chart, light label colours are darkened automatically.
   the daily estimate recalibrates.
 - **5. VARIS - Band visibility -> RI source:** Manual (your numbers), Daily file estimate,
   or Show both (the estimate drawn dashed beside yours). *Live VWAP and bands on the forming
-  candle* switches the live piece on / off.
+  candle* switches the live piece on / off. *DD bands centre:* Previous close (flat lines, the
+  default) or Vwap (lines that follow VWAP, the old way).
 - **6. Levels -> Paste levels:** `RI 291.75, MHP 26684.28, WHP 26807.91` (label then price; commas,
   semicolons or new lines between them). Prices with thousands commas are fine. `RI` sets
   tonight's VARIS risk interval for that chart instead of drawing a line.
