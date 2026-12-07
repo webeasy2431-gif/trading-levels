@@ -152,6 +152,7 @@ namespace NinjaTrader.NinjaScript.Indicators
 				TrendBreakTicks = 2;
 				FibLevels = "0, 0.5, 1";
 				WeekGapsToShow = 2;
+				ShowGapMid = true;
 				LabelFontSize = 12;
 				LiveBands = true;
 
@@ -594,6 +595,7 @@ namespace NinjaTrader.NinjaScript.Indicators
 			Draw.Rectangle(this, tag, false, startAgo, hi, 0, lo, Brushes.Transparent, GapBrush, 12);
 			Track(tag);
 			Level(key + "H", name + " top", hi, GapBrush, DashStyleHelper.Dash, g.Bar, null);
+			if (ShowGapMid) Level(key + "M", name + " mid", (hi + lo) / 2, GapBrush, DashStyleHelper.Dot, g.Bar, null);
 			Level(key + "L", name + " bottom", lo, GapBrush, DashStyleHelper.Dash, g.Bar, null);
 		}
 
@@ -1269,7 +1271,8 @@ namespace NinjaTrader.NinjaScript.Indicators
 		[Display(Name = "New York opening range start", Order = 1, GroupName = "6. Levels")] public PslNyOpen NyOpenTime { get; set; }
 		[Display(Name = "Paste levels", Description = "e.g. RI 291.75, MHP 26684.28, WHP 26807.91 (label then price; separate with commas, semicolons or new lines). 'RI' sets the VARIS risk interval for this chart instead of drawing a line.", Order = 2, GroupName = "6. Levels")] public string PasteLevels { get; set; }
 		[Range(0, 8)][Display(Name = "Weekly opening gaps to show (NWOG)", Description = "This week's and earlier weeks'. Needs that many weeks of data on the chart.", Order = 3, GroupName = "6. Levels")] public int WeekGapsToShow { get; set; }
-		[Range(8, 24)][Display(Name = "Label font size", Order = 4, GroupName = "6. Levels")] public int LabelFontSize { get; set; }
+		[Display(Name = "Gap middle line (50%)", Description = "Dotted line halfway between a gap's top and bottom.", Order = 4, GroupName = "6. Levels")] public bool ShowGapMid { get; set; }
+		[Range(8, 24)][Display(Name = "Label font size", Order = 5, GroupName = "6. Levels")] public int LabelFontSize { get; set; }
 
 		[Range(2, 50)][Display(Name = "Swing strength (bars each side)", Order = 1, GroupName = "7. Support / resistance and trendlines")] public int SwingStrength { get; set; }
 		[Range(0, 30)][Display(Name = "Max S/R levels", Order = 2, GroupName = "7. Support / resistance and trendlines")] public int SrMaxLevels { get; set; }
