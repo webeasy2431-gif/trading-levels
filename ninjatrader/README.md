@@ -1,13 +1,15 @@
 # NinjaTrader 8 indicators
 
-Two indicators, both drawing only (no order code: they never place, change or cancel orders).
+Three indicators, all drawing only (no order code: they never place, change or cancel orders).
 
 - **PropSim Levels** (`PropSimLevels.cs`): session levels, VWAP with VARIS-style bands, S/R,
   trendlines, opening gaps (NWOG / NDOG), the daily file's levels, recap and news.
 - **PropSim Footprint** (`PropSimFootprint.cs`): footprint candles (bid x ask) with bold 400%
   imbalances, POC, delta and volume per candle, and Chris Creamer's entry sequence.
+- **PropSim Velocity** (`PropSimVelocity.cs`): how fast each candle's fastest few seconds moved
+  compared with normal, who pushed it (buyers or sellers), fast / quiet candles and chop zones.
 
-Jump to: [PropSim Footprint](#propsim-footprint)
+Jump to: [PropSim Footprint](#propsim-footprint) · [PropSim Velocity](#propsim-velocity)
 
 # PropSim Levels (NinjaTrader 8 indicator)
 
@@ -180,3 +182,75 @@ GEX, value areas); use PropSim Levels for the levels.
   uses closed candles.
 - Renko and Line Break bars don't support Tick Replay (NinjaTrader limitation); use time,
   tick or range bars.
+
+# PropSim Velocity
+
+A panel under the chart that answers "is this move fast, and who is pushing it?", worked out
+from the individual trades. It is our own measure of velocity, built from what the word means;
+it is not a copy of anyone else's indicator.
+
+## What it shows
+
+- **Velocity (bars):** for each candle, the biggest price move in any **5-second stretch**
+  inside it, compared with **normal** (the median of the last 20 candles). **1 = normal speed,
+  3 = three times faster than normal.** A 120-point drop that happens in a few seconds scores
+  very high; the same candle range made slowly over the whole minute scores low.
+- **Bar colour = who pushed** during that fastest stretch, from the aggressive trades:
+  **green = buyers** (trades at the ask), **red = sellers** (trades at the bid), **gold = about
+  even** (neither side had 60% of the aggressive volume). Grey = normal speed, dark grey = quiet.
+- **Pace (blue line):** contracts traded in the busiest 5 seconds, compared with normal the
+  same way (1 = normal).
+- **Lines:** Fast (2x, orange dashes), Normal (1x) and Quiet (0.7x).
+- **Candles on the price chart:** fast candles take the bar colour (green / red / gold), so they
+  jump out; closed quiet candles are dimmed. Normal candles keep your chart's own colours.
+- **Chop shading:** grey shading where the last 15 candles went back and forth and ended up
+  close to where they started: the net move is under 30% of the distance travelled close to
+  close. The readout says how far price travelled and how far it actually got.
+- **Readout** (top right of the panel): this candle's speed, the move (for example
+  `down 52 pts in 5 s`), the buyer / seller split, chop, and notes about the data.
+- **Alert** (live only): one alert per candle when it reaches 3x normal (Alerts window and
+  sound), with who is pushing.
+
+How to use it: treat a fast bar as **"pay attention now"**, together with where price is
+(PropSim Levels: DD bands, VWAP bands, HP / MHP). It does not say which way to trade. Chop
+shading marks the back-and-forth stretches to stand aside from.
+
+## Install and set up
+
+1. Download `PropSimVelocity.cs`, put it in `Documents\NinjaTrader 8\bin\Custom\Indicators\`,
+   and press **F5** in the NinjaScript Editor (as for the other two). Send Claude a screenshot of
+   any errors.
+2. **Tick Replay on the chart you add it to** (right-click -> **Data Series** -> tick **Tick
+   Replay** -> OK; *Show Tick Replay* must be on in Tools -> Options -> Market Data, as for the
+   footprint). Without it only candles since the chart loaded get a reading, and the readout
+   says so. Load only a few days (e.g. *Days to load* 3) so it loads quickly.
+3. Right-click the chart -> **Indicators** -> **PropSim Velocity** -> Add -> OK. It opens in its
+   own panel under the price. Built for 1-minute MNQ / NQ; it works on any time, tick or range
+   chart.
+4. It needs 10 candles with trades before it has a "normal" to compare with; until then the
+   readout says *Learning normal speed*.
+5. On a chart with **PropSim Footprint** (thin candles), turn **Colour fast candles** and **Dim
+   quiet candles** off, so the two don't fight over the candle colours.
+
+## Settings
+
+- **1. Velocity:** burst window (5 seconds), normal = median of the last N candles (20), fast at
+  (2x), quiet below (0.7x), buyers / sellers by (Auto: bid/ask at each trade, tick rule where
+  the history has no real bid/ask), one side needs (60% of the aggressive volume).
+- **2. Candles:** colour fast candles, dim quiet candles (both on).
+- **3. Chop:** on / off, candles to look back (15), net move under (30%), shading on the whole
+  chart too (off: only in the panel), shading opacity (25%).
+- **4. Readout and alerts:** readout on / off, alert on / off, alert at (3x), sound file.
+- **5. Colours:** buyers, sellers, about even, normal bar, quiet, chop shading.
+
+## Notes
+
+- Normal is the median of recent candles, so after a quiet stretch the first busy candles read
+  high: just after 9:30, candles compare against the quieter pre-market until 20 New York
+  candles have passed.
+- A burst only counts inside one candle: a move that starts in the last seconds of one candle
+  and finishes in the next is split between them.
+- Buyers / sellers use the same method as PropSim Footprint (see
+  [How it decides who was aggressive](#how-it-decides-who-was-aggressive)).
+- The window uses the trades' time stamps. If your data stamps trades only to the whole second,
+  a 5-second window covers 5-6 seconds of trades.
