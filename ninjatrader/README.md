@@ -40,6 +40,11 @@ to move. When two levels land on the same price they share one label, e.g. "PD L
 Low". If the labels cover your newest candles, give the chart more empty space on the right:
 right-click the chart -> **Properties** -> **Right side margin** (e.g. 200), or drag the chart left.
 
+**White or black chart:** both indicators work on either. Change the background with
+right-click the chart -> **Properties** -> **Chart background**, and set **Chart text** to a light
+colour at the same time so NinjaTrader's own price and time labels stay readable. On a white
+chart, light label colours are darkened automatically.
+
 ## Install
 
 1. Download `PropSimLevels.cs` from this folder (open it on GitHub, then the download
@@ -101,7 +106,7 @@ interview and on the clips:
 |---|---|
 | "footprint candles... bid by ask volume and delta" | Each 5-minute candle shows the volume traded at every price: **left = bid (aggressive sellers), right = ask (aggressive buyers)**. Delta and volume are printed under each candle. |
 | "basically like a ladder of delta at each price" | **Display -> DeltaLadder** shows ask minus bid at each price instead. |
-| "lights up these numbers in bold when there is an imbalance of 400% or more" | Numbers turn **bold** (green for buyers, red for sellers) at a **400% diagonal imbalance**: the ask at a price is at least 4x the bid one row lower, or the bid at a price is at least 4x the ask one row higher. |
+| "lights up these numbers in bold when there is an imbalance of 400% or more" | Numbers turn **bold** (green for buyers, red for sellers) at a **400% diagonal imbalance**: the ask at a price is at least 4x the bid one row lower, or the bid at a price is at least 4x the ask one row higher. To make them stand out they also get a light green / red box behind them, and a slightly larger font where the row is tall enough (zoom in on the price axis if they stay normal size). |
 | POC, bid/ask volume profile, "delta candles at lower wicks" | Gold box = the candle's **point of control**, blue shading = its **volume profile**, gold square beside the candle = **POC in a wick** (outside the body, a sign of absorption there). |
 | "20,000 contracts per five minutes" as the participation threshold | During New York hours (9:30 AM to 4 PM) candles under 20,000 contracts are greyed out and give no entry signal. Outside those hours there is no threshold unless you set one (separate setting), because overnight volume is always lower. |
 | Sellers aggressive at the zone, then "a real aggression coming back the other way from the buyers, and I wait... I want to see us try again. And when we try again and we fail for the second time and flip again, I'm going long." | Optional markers, each starting with the direction of the trade it is building towards: **LONG: sell aggr.** (new low with negative delta), **LONG: 1st flip, wait** (positive delta with bold buy numbers, low holding), then an **arrow and "LONG: 2nd flip"** once sellers have tried again near the low and failed and buyers flip again, with the stop one tick under the lowest low of the sequence. Mirrored for shorts (**SHORT: buy aggr.** ...). |
@@ -129,6 +134,8 @@ GEX, value areas); use PropSim Levels for the levels.
    (setting *Thin candles*). Numbers appear once rows are tall enough; until then a note says
    to zoom in. White and dark chart backgrounds both work: the numbers use the chart's text
    colour, and greens and reds are darkened on a light background (setting *Match chart colours*).
+   If the chart's text colour is too close to the background (for example a black background
+   with the text left black), the numbers switch to light grey or black so they stay readable.
    The delta / volume strip sits at the bottom of the chart, just above NinjaTrader's copyright
    line: top number = delta (green / red cell), bottom = volume.
 4. Right-click the chart -> **Indicators** -> **PropSim Footprint** -> Add -> OK.
@@ -156,7 +163,8 @@ GEX, value areas); use PropSim Levels for the levels.
   reset after 12 candles, bold rows needed for a flip (2), retest zone (40 ticks = 10 points),
   break tolerance (4 ticks), trail guide, alert on the second flip.
 - **4. Display / 5. Colours:** minimum row height and column width for numbers, font size,
-  thin candles, memory, match chart colours (white or dark background), colours.
+  thin candles, memory, imbalance numbers: extra size (2 points, used only where the row has
+  room) and tinted box (on), match chart colours (white or dark background), colours.
 
 ## Notes
 

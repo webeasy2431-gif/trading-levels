@@ -84,10 +84,11 @@ namespace NinjaTrader.NinjaScript.Indicators
 		private double trailLong, trailShort;
 
 		// Rendering resources.
-		private SharpDX.DirectWrite.TextFormat fmtNormal, fmtBold, fmtStats;
+		private SharpDX.DirectWrite.TextFormat fmtNormal, fmtBold, fmtStats, fmtImb;
 		private TimeZoneInfo chartTz, nyTz;                    // for the New York hours participation rule
 		private SharpDX.Direct2D1.Brush dxText, dxBuy, dxSell, dxPoc, dxProfile, dxDim, dxBack;
 		private System.Windows.Media.Color madeForBackground;   // chart background the brushes were made for
+		private System.Windows.Media.Color madeForText;         // chart text colour the brushes were made for
 		#endregion
 
 		protected override void OnStateChange()
@@ -135,6 +136,8 @@ namespace NinjaTrader.NinjaScript.Indicators
 				MinRowPixels = 9;
 				MinColumnPixels = 26;
 				NumberFontSize = 10;
+				ImbalanceFontBoost = 2;
+				ShadeImbalances = true;
 				MaxStoredBars = 3000;
 				ThinCandles = true;
 				MatchChartColours = true;
@@ -156,6 +159,7 @@ namespace NinjaTrader.NinjaScript.Indicators
 				fmtNormal = MakeFormat(SharpDX.DirectWrite.FontWeight.Normal, NumberFontSize);
 				fmtBold = MakeFormat(SharpDX.DirectWrite.FontWeight.Bold, NumberFontSize);
 				fmtStats = MakeFormat(SharpDX.DirectWrite.FontWeight.Bold, NumberFontSize + 2);
+				fmtImb = MakeFormat(SharpDX.DirectWrite.FontWeight.Bold, NumberFontSize + ImbalanceFontBoost);
 				chartTz = NinjaTrader.Core.Globals.GeneralOptions.TimeZoneInfo;
 				try { nyTz = TimeZoneInfo.FindSystemTimeZoneById("Eastern Standard Time"); } catch { nyTz = null; }
 			}
@@ -165,6 +169,7 @@ namespace NinjaTrader.NinjaScript.Indicators
 				if (fmtNormal != null) { fmtNormal.Dispose(); fmtNormal = null; }
 				if (fmtBold != null) { fmtBold.Dispose(); fmtBold = null; }
 				if (fmtStats != null) { fmtStats.Dispose(); fmtStats = null; }
+				if (fmtImb != null) { fmtImb.Dispose(); fmtImb = null; }
 			}
 		}
 
@@ -516,8 +521,12 @@ namespace NinjaTrader.NinjaScript.Indicators
 			{
 				light = Luma(madeForBackground) > 0.5;
 				if (ChartControl.Properties.ChartText != null) text = ChartControl.Properties.ChartText;
+				// Chart text too close to the background (e.g. background made black, text left black): use one that reads.
+				System.Windows.Media.SolidColorBrush st = text as System.Windows.Media.SolidColorBrush;
+				if (st != null && Math.Abs(Luma(st.Color) - Luma(madeForBackground)) < 0.3) text = light ? Brushes.Black : Brushes.Gainsboro;
 				if (light) { buy = Darken(BuyBrush); sell = Darken(SellBrush); }
 			}
+			madeForText = ChartTextColor();
 			dxText = text.ToDxBrush(RenderTarget);
 			dxBuy = buy.ToDxBrush(RenderTarget);
 			dxSell = sell.ToDxBrush(RenderTarget);
@@ -532,6 +541,13 @@ namespace NinjaTrader.NinjaScript.Indicators
 			if (ChartControl == null) return System.Windows.Media.Colors.Black;
 			System.Windows.Media.SolidColorBrush b = ChartControl.Properties.ChartBackground as System.Windows.Media.SolidColorBrush;
 			return b != null ? b.Color : System.Windows.Media.Colors.Black;
+		}
+
+		private System.Windows.Media.Color ChartTextColor()
+		{
+			if (ChartControl == null) return System.Windows.Media.Colors.Transparent;
+			System.Windows.Media.SolidColorBrush b = ChartControl.Properties.ChartText as System.Windows.Media.SolidColorBrush;
+			return b != null ? b.Color : System.Windows.Media.Colors.Transparent;
 		}
 
 		private static double Luma(System.Windows.Media.Color c)
@@ -562,7 +578,7 @@ namespace NinjaTrader.NinjaScript.Indicators
 		{
 			base.OnRender(chartControl, chartScale);
 			if (RenderTarget == null || ChartBars == null || fmtNormal == null || rowSize <= 0) return;
-			if (dxText == null || (MatchChartColours && ChartBackgroundColor() != madeForBackground)) CreateBrushes();
+			if (dxText == null || (MatchChartColours && (ChartBackgroundColor() != madeForBackground || ChartTextColor() != madeForText))) CreateBrushes();
 			if (dxText == null) return;
 
 			float barDist = (float)chartControl.Properties.BarDistance;
@@ -630,14 +646,21 @@ namespace NinjaTrader.NinjaScript.Indicators
 						bool sellImb = f.Final ? f.SellImbKeys.Contains(kv.Key) : IsSellImbalance(f, kv.Key, tick);
 						if (DisplayMode == PsfDisplayMode.BidByAsk)
 						{
-							DrawCell(bid.ToString(CultureInfo.InvariantCulture), new SharpDX.RectangleF(x - gap - colW, yTop, colW, h), sellImb, sellImb ? dxSell : dxText, SharpDX.DirectWrite.TextAlignment.Trailing, opacity);
-							DrawCell(ask.ToString(CultureInfo.InvariantCulture), new SharpDX.RectangleF(x + gap, yTop, colW, h), buyImb, buyImb ? dxBuy : dxText, SharpDX.DirectWrite.TextAlignment.Leading, opacity);
+							string bs = bid.ToString(CultureInfo.InvariantCulture), asks = ask.ToString(CultureInfo.InvariantCulture);
+							SharpDX.RectangleF bidRect = new SharpDX.RectangleF(x - gap - colW, yTop, colW, h), askRect = new SharpDX.RectangleF(x + gap, yTop, colW, h);
+							if (sellImb) DrawImbalance(bs, bidRect, dxSell, SharpDX.DirectWrite.TextAlignment.Trailing, opacity);
+							else DrawCell(bs, bidRect, false, dxText, SharpDX.DirectWrite.TextAlignment.Trailing, opacity);
+							if (buyImb) DrawImbalance(asks, askRect, dxBuy, SharpDX.DirectWrite.TextAlignment.Leading, opacity);
+							else DrawCell(asks, askRect, false, dxText, SharpDX.DirectWrite.TextAlignment.Leading, opacity);
 						}
 						else
 						{
 							long d = ask - bid;
 							string s = (d > 0 ? "+" : "") + d.ToString(CultureInfo.InvariantCulture);
-							DrawCell(s, new SharpDX.RectangleF(x - colW - gap, yTop, colW * 2 + gap * 2, h), buyImb || sellImb, d > 0 ? dxBuy : d < 0 ? dxSell : dxText, SharpDX.DirectWrite.TextAlignment.Center, opacity);
+							SharpDX.RectangleF cell = new SharpDX.RectangleF(x - colW - gap, yTop, colW * 2 + gap * 2, h);
+							SharpDX.Direct2D1.Brush db = d > 0 ? dxBuy : d < 0 ? dxSell : dxText;
+							if (buyImb || sellImb) DrawImbalance(s, cell, db, SharpDX.DirectWrite.TextAlignment.Center, opacity);
+							else DrawCell(s, cell, false, db, SharpDX.DirectWrite.TextAlignment.Center, opacity);
 						}
 					}
 
@@ -753,6 +776,25 @@ namespace NinjaTrader.NinjaScript.Indicators
 			brush.Opacity = 1f;
 		}
 
+		// An imbalance number: a tinted box behind it, and a larger bold font when the row and column have room for it
+		// (otherwise the normal-size bold font, so it never runs into the next row).
+		private void DrawImbalance(string text, SharpDX.RectangleF rect, SharpDX.Direct2D1.Brush brush, SharpDX.DirectWrite.TextAlignment align, float opacity)
+		{
+			if (ShadeImbalances)
+			{
+				brush.Opacity = 0.25f * opacity;
+				RenderTarget.FillRectangle(new SharpDX.RectangleF(rect.X, rect.Y + 0.5f, rect.Width, Math.Max(1f, rect.Height - 1f)), brush);
+				brush.Opacity = 1f;
+			}
+			float size = NumberFontSize + ImbalanceFontBoost;
+			bool fits = fmtImb != null && rect.Height >= size + 1 && rect.Width >= text.Length * size * 0.6f;
+			SharpDX.DirectWrite.TextFormat fmt = fits ? fmtImb : fmtBold;
+			fmt.TextAlignment = align;
+			brush.Opacity = opacity;
+			RenderTarget.DrawText(text, fmt, rect, brush);
+			brush.Opacity = 1f;
+		}
+
 		private void DrawCell(string text, SharpDX.RectangleF rect, bool bold, SharpDX.Direct2D1.Brush brush, SharpDX.DirectWrite.TextAlignment align, float opacity)
 		{
 			SharpDX.DirectWrite.TextFormat fmt = bold ? fmtBold : fmtNormal;
@@ -859,6 +901,13 @@ namespace NinjaTrader.NinjaScript.Indicators
 		[Range(6, 30)]
 		[Display(Name = "Font size", Order = 3, GroupName = "4. Display")]
 		public int NumberFontSize { get; set; }
+
+		[Range(0, 8)]
+		[Display(Name = "Imbalance numbers: extra size", Description = "Points added to the font size for imbalance numbers, so they stand out. Used only where the row is tall enough; otherwise they stay bold at the normal size.", Order = 6, GroupName = "4. Display")]
+		public int ImbalanceFontBoost { get; set; }
+
+		[Display(Name = "Imbalance numbers: tinted box", Description = "A light green / red box behind each imbalance number.", Order = 7, GroupName = "4. Display")]
+		public bool ShadeImbalances { get; set; }
 
 		[Range(100, 100000)]
 		[Display(Name = "Candles kept in memory", Order = 4, GroupName = "4. Display")]
