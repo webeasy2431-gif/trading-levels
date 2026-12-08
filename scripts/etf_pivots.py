@@ -19,8 +19,10 @@ Method:
   * Ratio: for every minute in which both QQQ and the contract traded, contract close / QQQ
     close. Its median over the latest session (today's, once 30 minutes have matched)
     converts the volume levels.
-  * QQQ Close: the official close x the ratio in the session's last minute.
-  * QQQ Open: the official open x the ratio of the two 9:30 opens.
+  * QQQ Close: the official close x the median ratio over the session's last 10 minutes.
+  * QQQ Open: the official open x the median ratio over the session's first 10 minutes.
+    (A single minute is not used: Yahoo's 9:30 opens gave ratios 60 to 90 points off on 2 and
+    7 Dec 2026, and two fetches of one 3:59 PM futures minute differed by 2.25 points.)
   * Volume levels: each minute's volume is spread evenly over its high-to-low range in 1-cent
     steps and smoothed over +/-10 cents; the highest peaks at least 40 cents apart (about 16
     NQ points) are kept. The highest is the POC (point of control), the others are HVNs
@@ -211,30 +213,14 @@ def ratio_series(minutes, qbars, fbars):
     return [(t, fbars[t][3] / qbars[t][3]) for t in minutes if t in fbars]
 
 
-def close_ratio(minutes, qbars, fbars):
-    """Ratio in the session's last minute (4 PM, or 1 PM on a half day); if the contract did
-    not trade then, the latest minute within 10 minutes before it that both traded."""
-    last = minutes[-1]
-    for t in reversed(minutes):
-        if last - t > 600:
-            break
-        if t in fbars:
-            return fbars[t][3] / qbars[t][3], t
-    return None, None
-
-
-def open_ratio(minutes, qbars, fbars):
-    """Ratio of the two 9:30 opens; if the contract has no 9:30 minute, the first minute up
-    to 9:40 that both traded (closes)."""
-    first = minutes[0]
-    if ny(first).time() == dt.time(9, 30) and first in fbars:
-        return fbars[first][0] / qbars[first][0], first
-    for t in minutes:
-        if t - first > 600:
-            break
-        if t in fbars:
-            return fbars[t][3] / qbars[t][3], t
-    return None, None
+def edge_ratio(minutes, qbars, fbars, last):
+    """Median ratio over the session's first (or last) 10 minutes, from the minutes in which both
+    traded; None if fewer than 5 did."""
+    span = minutes[-10:] if last else minutes[:10]
+    rs = [(t, fbars[t][3] / qbars[t][3]) for t in span if t in fbars]
+    if len(rs) < 5:
+        return None
+    return {"ratio": round(statistics.median(r for _, r in rs), 5), "from": iso(rs[0][0]), "to": iso(rs[-1][0] + 60), "minutes": len(rs)}
 
 
 def to_tick(x):
@@ -335,13 +321,16 @@ def main(now=None):
         rs = [r for _, r in series]
         c.update({"ratio": round(statistics.median(rs), 5), "ratioSession": ratio_day.isoformat(),
                   "ratioMinutes": len(rs), "ratioLow": round(min(rs), 5), "ratioHigh": round(max(rs), 5)})
-        cr, ct = close_ratio(sess[prev], qbars, fbars)
-        if ct:
-            # The contract's last price at the end of that minute, to check the chart is on this contract.
-            c["check"] = {"time": iso(ct + 60), "price": fbars[ct][3]}
-        orr, ot = open_ratio(sess[open_day], qbars, fbars)
-        c["closeRatio"] = {"ratio": round(cr, 5), "minute": iso(ct)} if cr else None
-        c["openRatio"] = {"ratio": round(orr, 5), "minute": iso(ot)} if orr else None
+        # The contract's last price in the session's last minute it traded (within 10 minutes of the
+        # end), at the end of that minute: the indicator compares it with the chart's to check the month.
+        for t in reversed(sess[prev]):
+            if sess[prev][-1] - t > 600:
+                break
+            if t in fbars:
+                c["check"] = {"time": iso(t + 60), "price": fbars[t][3]}
+                break
+        c["closeRatio"] = edge_ratio(sess[prev], qbars, fbars, last=True)
+        c["openRatio"] = edge_ratio(sess[open_day], qbars, fbars, last=False)
         out_contracts.append(c)
 
     for lv in levels:
@@ -362,7 +351,7 @@ def main(now=None):
         "source": "Yahoo Finance: QQQ 1-minute and daily bars, NQ futures 1-minute bars",
         "method": ("Volume levels: QQQ 1-minute volume spread over each minute's range, smoothed +/-10 cents, "
                    "peaks 40 cents apart. Futures price = QQQ price x the median ratio of contract to QQQ closes "
-                   "in the latest session; QQQ Close and Open use the ratio in that minute."),
+                   "in the latest session; QQQ Close and Open use the median over that session's last or first 10 minutes."),
         "previousSession": prev.isoformat(),
         "developingSession": developing.isoformat() if developing else None,
         "sessions": [info[d] for d in whole],

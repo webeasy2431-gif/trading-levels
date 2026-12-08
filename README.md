@@ -75,10 +75,12 @@ fixed ratio.
   (from 30 minutes after the open) and the last five full sessions together.
 - **Futures prices:** for each contract, the median of (NQ close / QQQ close) over the minutes
   of the latest session in which both traded, times the QQQ price. **QQQ Close** uses the
-  official close and the ratio in the last minute of the session; **QQQ Open** the official
-  open and the ratio of the 9:30 opens. Checked on 7 / 8 Dec 2026: Close 26,494.00 and Open
-  26,573.00 (Dec contract), against QQQ Close 26,494.5 and QQQ Open 26,574.5 (26,573.75 on
-  MNQ) on the trader's chart: within 1.5 points.
+  official close and the median ratio over the session's last 10 minutes; **QQQ Open** the
+  official open and the median over its first 10 minutes. A single minute is not used: the
+  ratio of Yahoo's two 9:30 opens was 60 to 90 points off on 2 and 7 Dec, and two fetches of
+  the same 3:59 PM futures minute differed by 2.25 points. Checked on 7 / 8 Dec 2026: Close
+  26,494.25 and Open 26,575.25 (Dec contract), against QQQ Close 26,494.5 and QQQ Open 26,574.5
+  (26,573.75 on MNQ) on the trader's chart: within 1.5 points.
 - **Both contract months:** prices are written for the front two quarterly contracts (for
   example 12-26 and 03-27, about 280 points apart), so the indicator draws the one on the chart
   after NinjaTrader rolls (Thursday 10 Dec 2026 for 12-26 -> 03-27).
