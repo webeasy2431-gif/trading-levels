@@ -418,17 +418,19 @@ namespace NinjaTrader.NinjaScript.Indicators
 			double ri = RiInUse();
 			// DD lines: flat at the previous session's last price +/- RI, or VWAP +/- RI (the old way).
 			// Flat lines need the previous session on the chart; without it they are not drawn.
+			// The bands are worked out even while VARIS is switched off (ApplyPlotVisibility hides them), so
+			// ticking VARIS in the PropSim list shows them on the candles already on the chart straight away.
 			double ddMid = !flatDd ? vwap : ddCentreValid ? ddCentre : double.NaN;
-			if (ShowVarisBands && ri > 0)
+			if (ri > 0)
 			{
 				if (ShowInnerBands) { Values[1][0] = vwap + 0.5 * ri; Values[2][0] = vwap - 0.5 * ri; } else { Values[1].Reset(); Values[2].Reset(); }
 				if (ShowDdBands && !double.IsNaN(ddMid)) { Values[3][0] = ddMid + ri; Values[4][0] = ddMid - ri; } else { Values[3].Reset(); Values[4].Reset(); }
 				zoneUp[0] = vwap + ri; zoneDn[0] = vwap - ri;
 			}
 			else { Values[1].Reset(); Values[2].Reset(); Values[3].Reset(); Values[4].Reset(); zoneUp.Reset(); zoneDn.Reset(); }
-			if (ShowVarisBands && RiSource == PslRiSource.ShowBoth && est > 0 && !double.IsNaN(ddMid)) { Values[5][0] = ddMid + est; Values[6][0] = ddMid - est; }
+			if (RiSource == PslRiSource.ShowBoth && est > 0 && !double.IsNaN(ddMid)) { Values[5][0] = ddMid + est; Values[6][0] = ddMid - est; }
 			else { Values[5].Reset(); Values[6].Reset(); }
-			if (ShowVarisBands && ShowThirdBands && ri > 0)
+			if (ShowThirdBands && ri > 0)
 			{
 				Values[7][0] = vwap + ri / 3.0; Values[8][0] = vwap - ri / 3.0;
 				Values[9][0] = vwap + 2.0 * ri / 3.0; Values[10][0] = vwap - 2.0 * ri / 3.0;
