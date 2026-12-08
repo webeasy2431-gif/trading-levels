@@ -254,28 +254,54 @@ namespace NinjaTrader.NinjaScript.Indicators
 		#region Risk interval
 		private double pastedRi;   // "RI 291.75" in the paste box overrides the panel value for this chart
 
-		private double ManualRi()
+		// The setting for this chart's market. `family` is its name in the settings, or null for "Other".
+		private double SettingRi(out string family)
 		{
-			if (pastedRi > 0) return pastedRi;
+			family = null;
 			if (ForceOther) return RiOther;
 			string r = Instrument.MasterInstrument.Name.ToUpperInvariant();
 			switch (r)
 			{
-				case "NQ": case "MNQ": return RiNq;
-				case "ES": case "MES": return RiEs;
-				case "GC": case "MGC": return RiGc;
-				case "CL": case "MCL": case "QM": return RiCl;
-				case "SI": case "SIL": return RiSi;
-				case "VX": case "VXM": return RiVix;
-				case "YM": case "MYM": return RiYm;
-				case "RTY": case "M2K": return RiRty;
-				case "BTC": case "MBT": return RiBtc;
-				case "NG": case "QG": return RiNg;
-				case "6E": case "M6E": return Ri6E;
-				case "6B": case "M6B": return Ri6B;
-				case "6J": case "MJY": return Ri6J;
+				case "NQ": case "MNQ": family = "NQ / MNQ (Nasdaq 100)"; return RiNq;
+				case "ES": case "MES": family = "ES / MES (S&P 500)"; return RiEs;
+				case "GC": case "MGC": family = "GC / MGC (Gold)"; return RiGc;
+				case "CL": case "MCL": case "QM": family = "CL / MCL (Crude Oil)"; return RiCl;
+				case "SI": case "SIL": family = "SI / SIL (Silver)"; return RiSi;
+				case "VX": case "VXM": family = "VIX (Volatility Index)"; return RiVix;
+				case "YM": case "MYM": family = "YM / MYM (Dow Jones)"; return RiYm;
+				case "RTY": case "M2K": family = "RTY / M2K (Russell 2000)"; return RiRty;
+				case "BTC": case "MBT": family = "BTC (Bitcoin)"; return RiBtc;
+				case "NG": case "QG": family = "NG (Natural Gas)"; return RiNg;
+				case "6E": case "M6E": family = "6E / M6E (Euro)"; return Ri6E;
+				case "6B": case "M6B": family = "6B / M6B (Pound)"; return Ri6B;
+				case "6J": case "MJY": family = "6J / MJY (Yen)"; return Ri6J;
 				default: return RiOther;
 			}
+		}
+
+		// A pasted RI under half or over twice this market's own setting is not used: it was almost certainly
+		// copied from another market's chart (Nasdaq's 295.22 on gold, whose setting is 29.1). "Other" markets
+		// have no setting of their own, so a pasted RI is always used there.
+		private bool PastedRiUsable()
+		{
+			if (pastedRi <= 0) return false;
+			string family; double set = SettingRi(out family);
+			return family == null || set <= 0 || (pastedRi >= set / 2 && pastedRi <= set * 2);
+		}
+
+		private double ManualRi()
+		{
+			if (PastedRiUsable()) return pastedRi;
+			string family; return SettingRi(out family);
+		}
+
+		// Where the RI the bands use comes from, for the info box.
+		private string RiSourceText()
+		{
+			if (RiSource == PslRiSource.DailyFileEstimate && FileRi() > 0) return "daily file estimate";
+			if (PastedRiUsable()) return "pasted";
+			string family; SettingRi(out family);
+			return (family ?? "Other instrument") + " setting";
 		}
 
 		// The RI the bands use: the daily file's estimate when chosen and available, otherwise the manual / pasted value.
@@ -296,6 +322,7 @@ namespace NinjaTrader.NinjaScript.Indicators
 		#endregion
 
 		private string lastPaste;
+		private List<string> pasteSkipped = new List<string>();   // pasted levels not drawn, for the info box
 
 		private void ReadPastedRi()
 		{
@@ -584,12 +611,20 @@ namespace NinjaTrader.NinjaScript.Indicators
 				}
 			}
 
-			// Pasted levels.
+			// Pasted levels. One under half or over twice the price belongs to another market (Nasdaq levels
+			// pasted on a gold chart), so it is listed in the info box instead of drawn.
+			pasteSkipped = new List<string>();
 			if (ShowPasteLevels && !string.IsNullOrWhiteSpace(PasteLevels))
 			{
 				int k = 0;
+				double px = Close[0];
 				foreach (Lvl l in ParsePaste(PasteLevels))
 				{
+					if (px > 0 && (l.Price < px / 2 || l.Price > px * 2))
+					{
+						pasteSkipped.Add(l.Label + " " + l.Price.ToString("0.##", CultureInfo.InvariantCulture));
+						continue;
+					}
 					Level("P" + (k++), l.Label, l.Price, PasteBrush, DashStyleHelper.Solid, start, null);
 					alertables.Add(l);
 				}
@@ -766,8 +801,22 @@ namespace NinjaTrader.NinjaScript.Indicators
 				var notes = f.Levels.Where(l => !string.IsNullOrWhiteSpace(l.Note)).Take(4).ToList();
 				foreach (Lvl l in notes) sb.AppendLine(string.Format("{0} {1}: {2}", l.Label, Instrument.MasterInstrument.FormatPrice(l.Price), Wrap(l.Note, 60)));
 				double est = FileRi();
-				if (est > 0) sb.AppendLine(string.Format("RI: in use {0}{1} / file: trader's last {2} ({3}), est. {4}", ManualRi(), pastedRi > 0 ? " (pasted)" : "", f.RiManual, f.RiManualDate ?? "?", est));
+				if (est > 0) sb.AppendLine(string.Format(CultureInfo.InvariantCulture, "RI: in use {0} ({1}) / file: trader's last {2} ({3}), est. {4}", RiInUse(), RiSourceText(), f.RiManual, f.RiManualDate ?? "?", est));
 			}
+			if (sb.Length > 0 && sb[sb.Length - 1] != '\n') sb.AppendLine();
+			if (ShowVarisBands)
+			{
+				if (FileRi() <= 0) sb.AppendLine(string.Format(CultureInfo.InvariantCulture, "RI: in use {0} ({1})", RiInUse(), RiSourceText()));
+				if (pastedRi > 0 && !PastedRiUsable())
+				{
+					string fam; double set = SettingRi(out fam);
+					sb.AppendLine(Wrap(string.Format(CultureInfo.InvariantCulture,
+						"Pasted RI {0} not used: it is far from this chart's {1} setting of {2}, so it looks like another market's. Delete it from this chart's paste box.", pastedRi, fam, set), 70));
+				}
+			}
+			if (pasteSkipped.Count > 0)
+				sb.AppendLine(Wrap(string.Format(CultureInfo.InvariantCulture, "Pasted levels not drawn, too far from {0}'s price to be its levels: {1}{2}.", Instrument.MasterInstrument.Name,
+					string.Join(", ", pasteSkipped.Take(4)), pasteSkipped.Count > 4 ? " and " + (pasteSkipped.Count - 4) + " more" : ""), 70));
 			if (ShowVarisBands && ShowDdBands && DdCentre == PslDdCentre.PreviousClose)
 			{
 				double ri = RiInUse();

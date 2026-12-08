@@ -82,7 +82,17 @@ chart, light label colours are darkened automatically.
   default) or Vwap (lines that follow VWAP, the old way).
 - **6. Levels -> Paste levels:** `RI 291.75, MHP 26684.28, WHP 26807.91` (label then price; commas,
   semicolons or new lines between them). Prices with thousands commas are fine. `RI` sets
-  tonight's VARIS risk interval for that chart instead of drawing a line.
+  tonight's VARIS risk interval for that chart instead of drawing a line. The paste box belongs
+  to one chart, but it travels when you copy the indicator or save it as a template, so there
+  are two guards:
+  - A pasted `RI` under half or over double that market's own setting (for example Nasdaq's
+    295.22 on a gold chart set to 29.1) isn't used. The info box says so. On an "Other" market
+    any pasted RI is used.
+  - A pasted price under half or over double the chart's price isn't drawn. The info box lists
+    it instead.
+
+  The info box always shows the RI in use and where it comes from (setting, pasted or daily
+  file).
 - **6. Levels -> Weekly opening gaps to show:** how many NWOGs (2 = this week's and last week's;
   0 = none). **Gap middle line** (on). **Label font size** (12).
 - **8. Daily file:** the URL of the daily file (already set), how often to refresh, news
