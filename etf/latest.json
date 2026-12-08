@@ -1,5 +1,5 @@
 {
- "generatedAt": "2026-12-08T18:10:42Z",
+ "generatedAt": "2026-12-08T18:11:05Z",
  "source": "Yahoo Finance: QQQ 1-minute and daily bars, NQ futures 1-minute bars",
  "method": "Volume levels: QQQ 1-minute volume spread over each minute's range, smoothed +/-10 cents, peaks 40 cents apart. Futures price = QQQ price x the median ratio of contract to QQQ closes in the latest session; QQQ Close and Open use the ratio in that minute.",
  "previousSession": "2026-12-07",
@@ -10,8 +10,8 @@
    "day": "Wed",
    "finished": true,
    "minutes": 390,
-   "badVolumeMinutes": 15,
-   "volumeUsed": 32153521,
+   "badVolumeMinutes": 23,
+   "volumeUsed": 31198057,
    "dailyVolume": 37640400,
    "volumeLevels": true,
    "officialOpen": 665.46,
@@ -22,8 +22,8 @@
    "day": "Thu",
    "finished": true,
    "minutes": 390,
-   "badVolumeMinutes": 19,
-   "volumeUsed": 33650574,
+   "badVolumeMinutes": 17,
+   "volumeUsed": 34120412,
    "dailyVolume": 39673300,
    "volumeLevels": true,
    "officialOpen": 663.53,
@@ -34,8 +34,8 @@
    "day": "Fri",
    "finished": true,
    "minutes": 390,
-   "badVolumeMinutes": 14,
-   "volumeUsed": 45985690,
+   "badVolumeMinutes": 20,
+   "volumeUsed": 45492002,
    "dailyVolume": 53360600,
    "volumeLevels": true,
    "officialOpen": 660.76,
@@ -46,8 +46,8 @@
    "day": "Mon",
    "finished": true,
    "minutes": 390,
-   "badVolumeMinutes": 23,
-   "volumeUsed": 34717664,
+   "badVolumeMinutes": 25,
+   "volumeUsed": 34514193,
    "dailyVolume": 39286000,
    "volumeLevels": true,
    "officialOpen": 646.74,
@@ -57,10 +57,10 @@
    "date": "2026-12-08",
    "day": "Tue",
    "finished": false,
-   "minutes": 220,
-   "badVolumeMinutes": 22,
-   "volumeUsed": 17467032,
-   "dailyVolume": 19668343,
+   "minutes": 221,
+   "badVolumeMinutes": 21,
+   "volumeUsed": 17694243,
+   "dailyVolume": 19675783,
    "volumeLevels": true,
    "officialOpen": 646.23,
    "officialClose": null
@@ -76,15 +76,15 @@
    "ntFront": true,
    "ratio": 41.12431,
    "ratioSession": "2026-12-08",
-   "ratioMinutes": 211,
-   "ratioLow": 41.11921,
-   "ratioHigh": 41.12991,
+   "ratioMinutes": 212,
+   "ratioLow": 41.11906,
+   "ratioHigh": 41.13023,
    "check": {
     "time": "2026-12-07T16:00:00-05:00",
-    "price": 26490.75
+    "price": 26488.5
    },
    "closeRatio": {
-    "ratio": 41.12959,
+    "ratio": 41.1261,
     "minute": "2026-12-07T15:59:00-05:00"
    },
    "openRatio": {
@@ -103,7 +103,7 @@
    "ratioSession": "2026-12-08",
    "ratioMinutes": 186,
    "ratioLow": 41.53426,
-   "ratioHigh": 41.59898,
+   "ratioHigh": 41.59942,
    "check": {
     "time": "2026-12-07T16:00:00-05:00",
     "price": 26772.5
@@ -126,7 +126,7 @@
    "session": "2026-12-07",
    "qqq": 644.16,
    "prices": {
-    "2026-12": 26494.0,
+    "2026-12": 26491.75,
     "2027-03": 26775.75
    }
   },
@@ -147,7 +147,7 @@
    "group": "previous",
    "session": "2026-12-07",
    "rank": 1,
-   "share": 0.0772,
+   "share": 0.0764,
    "qqq": 643.9,
    "prices": {
     "2026-12": 26480.0,
@@ -160,7 +160,7 @@
    "group": "previous",
    "session": "2026-12-07",
    "rank": 2,
-   "share": 0.0413,
+   "share": 0.041,
    "qqq": 643.0,
    "prices": {
     "2026-12": 26443.0,
@@ -173,7 +173,7 @@
    "group": "previous",
    "session": "2026-12-07",
    "rank": 3,
-   "share": 0.0343,
+   "share": 0.0347,
    "qqq": 645.97,
    "prices": {
     "2026-12": 26565.0,
@@ -186,20 +186,7 @@
    "group": "previous",
    "session": "2026-12-07",
    "rank": 4,
-   "share": 0.0236,
-   "qqq": 645.18,
-   "prices": {
-    "2026-12": 26532.5,
-    "2027-03": 26815.75
-   }
-  },
-  {
-   "label": "QQQ HVN Mon",
-   "kind": "hvn",
-   "group": "previous",
-   "session": "2026-12-07",
-   "rank": 5,
-   "share": 0.0222,
+   "share": 0.022,
    "qqq": 642.19,
    "prices": {
     "2026-12": 26409.5,
@@ -211,12 +198,12 @@
    "kind": "hvn",
    "group": "previous",
    "session": "2026-12-07",
-   "rank": 6,
-   "share": 0.022,
-   "qqq": 647.05,
+   "rank": 5,
+   "share": 0.0208,
+   "qqq": 647.02,
    "prices": {
-    "2026-12": 26609.5,
-    "2027-03": 26893.25
+    "2026-12": 26608.25,
+    "2027-03": 26892.0
    }
   },
   {
@@ -225,11 +212,11 @@
    "group": "today",
    "session": "2026-12-08",
    "rank": 1,
-   "share": 0.0681,
-   "qqq": 647.01,
+   "share": 0.068,
+   "qqq": 646.92,
    "prices": {
-    "2026-12": 26607.75,
-    "2027-03": 26891.75
+    "2026-12": 26604.25,
+    "2027-03": 26888.0
    }
   },
   {
@@ -238,7 +225,7 @@
    "group": "today",
    "session": "2026-12-08",
    "rank": 2,
-   "share": 0.0508,
+   "share": 0.0469,
    "qqq": 647.46,
    "prices": {
     "2026-12": 26626.25,
@@ -251,11 +238,11 @@
    "group": "today",
    "session": "2026-12-08",
    "rank": 3,
-   "share": 0.0454,
-   "qqq": 644.92,
+   "share": 0.0453,
+   "qqq": 644.89,
    "prices": {
-    "2026-12": 26522.0,
-    "2027-03": 26804.75
+    "2026-12": 26520.75,
+    "2027-03": 26803.5
    }
   },
   {
@@ -264,11 +251,11 @@
    "group": "today",
    "session": "2026-12-08",
    "rank": 4,
-   "share": 0.043,
-   "qqq": 645.75,
+   "share": 0.0407,
+   "qqq": 646.27,
    "prices": {
-    "2026-12": 26556.0,
-    "2027-03": 26839.25
+    "2026-12": 26577.5,
+    "2027-03": 26861.0
    }
   },
   {
@@ -290,11 +277,11 @@
    "group": "today",
    "session": "2026-12-08",
    "rank": 6,
-   "share": 0.0226,
-   "qqq": 648.15,
+   "share": 0.0341,
+   "qqq": 645.72,
    "prices": {
-    "2026-12": 26654.75,
-    "2027-03": 26939.0
+    "2026-12": 26554.75,
+    "2027-03": 26838.0
    }
   },
   {
@@ -304,10 +291,10 @@
    "session": "2026-12-02/2026-12-07",
    "rank": 1,
    "share": 0.0242,
-   "qqq": 668.2,
+   "qqq": 668.18,
    "prices": {
-    "2026-12": 27479.25,
-    "2027-03": 27772.5
+    "2026-12": 27478.5,
+    "2027-03": 27771.5
    }
   },
   {
@@ -316,7 +303,7 @@
    "group": "composite",
    "session": "2026-12-02/2026-12-07",
    "rank": 2,
-   "share": 0.0183,
+   "share": 0.0181,
    "qqq": 643.9,
    "prices": {
     "2026-12": 26480.0,
@@ -329,7 +316,7 @@
    "group": "composite",
    "session": "2026-12-02/2026-12-07",
    "rank": 3,
-   "share": 0.0158,
+   "share": 0.0155,
    "qqq": 654.97,
    "prices": {
     "2026-12": 26935.25,
@@ -342,7 +329,7 @@
    "group": "composite",
    "session": "2026-12-02/2026-12-07",
    "rank": 4,
-   "share": 0.0147,
+   "share": 0.0143,
    "qqq": 655.54,
    "prices": {
     "2026-12": 26958.75,
@@ -355,7 +342,7 @@
    "group": "composite",
    "session": "2026-12-02/2026-12-07",
    "rank": 5,
-   "share": 0.0134,
+   "share": 0.0133,
    "qqq": 672.08,
    "prices": {
     "2026-12": 27638.75,
@@ -368,7 +355,7 @@
    "group": "composite",
    "session": "2026-12-02/2026-12-07",
    "rank": 6,
-   "share": 0.0133,
+   "share": 0.0131,
    "qqq": 668.8,
    "prices": {
     "2026-12": 27504.0,
