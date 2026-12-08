@@ -1,6 +1,6 @@
 # NinjaTrader 8 indicators
 
-Three indicators, all drawing only (no order code: they never place, change or cancel orders).
+Four indicators, all drawing only (no order code: they never place, change or cancel orders).
 
 - **PropSim Levels** (`PropSimLevels.cs`): session levels, VWAP with VARIS-style bands, S/R,
   trendlines, opening gaps (NWOG / NDOG), the daily file's levels, recap and news.
@@ -8,8 +8,10 @@ Three indicators, all drawing only (no order code: they never place, change or c
   imbalances, POC, delta and volume per candle, and Chris Creamer's entry sequence.
 - **PropSim Velocity** (`PropSimVelocity.cs`): how fast each candle's fastest few seconds moved
   compared with normal, who pushed it (buyers or sellers), fast / quiet candles and chop zones.
+- **PropSim ETF Pivots** (`PropSimEtfPivots.cs`): QQQ volume levels (POC and high-volume nodes)
+  and the QQQ open / close, in NQ / MNQ prices for the contract on the chart.
 
-Jump to: [PropSim Footprint](#propsim-footprint) · [PropSim Velocity](#propsim-velocity)
+Jump to: [PropSim Footprint](#propsim-footprint) · [PropSim Velocity](#propsim-velocity) · [PropSim ETF Pivots](#propsim-etf-pivots)
 
 # PropSim Levels (NinjaTrader 8 indicator)
 
@@ -278,3 +280,61 @@ seconds) reacts more to short sharp spikes.
   [How it decides who was aggressive](#how-it-decides-who-was-aggressive)).
 - The window uses the trades' time stamps. If your data stamps trades only to the whole second,
   a 5-second window covers 5-6 seconds of trades.
+
+# PropSim ETF Pivots
+
+Lines across the chart where the most QQQ shares traded (QQQ is the biggest Nasdaq-100 ETF,
+about 75% of their dollar volume), plus the QQQ open and close, turned into NQ / MNQ prices.
+Your futures data feed has no QQQ data, so the levels come from a file this repository
+updates every half hour in New York hours (`etf/latest.json`; how it is worked out:
+[ETF pivots](../README.md#etf-pivots-etflatestjson)).
+
+## What it draws
+
+- **QQQ Close** (gold): the official close of the last full session, e.g. *QQQ Close Mon*.
+- **QQQ Open** (gold): today's official open once New York has opened, otherwise the last
+  session's.
+- **Previous session** (blue): its **POC** (solid, the price with the most volume) and the next
+  biggest **HVNs** (dashed, high-volume nodes).
+- **Today so far** (green): the same for today's session, from 30 minutes after the 9:30 open,
+  updated every half hour.
+- **Last 5 sessions together** (pink, off by default): the volume of the last five full sessions
+  added together. Last week's levels can be hundreds of points away.
+- **Info box** (bottom left): which contract's prices are drawn, the QQQ-to-futures ratio, when
+  the file was made, and any warning.
+
+Levels on the same price share one label. Labels sit at the right edge, pushed apart so they
+never overlap.
+
+## Install and set up
+
+1. Download `PropSimEtfPivots.cs`, put it in `Documents\NinjaTrader 8\bin\Custom\Indicators\`,
+   and press **F5** in the NinjaScript Editor (as for the others). Send Claude a screenshot of any
+   errors.
+2. Right-click an **NQ or MNQ** chart -> **Indicators** -> **PropSim ETF Pivots** -> Add -> OK.
+   Any bar type works; it can share a chart with PropSim Levels or sit on a chart of its own.
+3. If its labels sit on top of PropSim Levels' labels, set **Labels** to *Left edge* (or widen
+   the chart's right margin).
+
+## Settings
+
+- **1. Levels:** QQQ open and close (on), previous session POC + nodes (4 = the POC and 3
+  nodes), today so far (3), last 5 sessions together (0 = off). 0 hides a group.
+- **2. Display:** labels right or left edge, font sizes, info box on / off, the contract check
+  (allowed difference 25 points; hide levels when it fails: on).
+- **3. File:** web address (or a file path) and how often to reload it (15 minutes).
+- **4. Colours:** one per group, and the info box background.
+
+## Notes
+
+- **Contract month:** the file has prices for the front two quarterly contracts. The indicator
+  draws the month in the chart's name (*MNQ 12-26*, *MNQ 03-27*). After the roll to 03-27
+  (Thursday 10 Dec 2026) a 03-27 chart gets 03-27 prices, about 280 points above 12-26's.
+- **Contract check:** the file has each contract's last price at the end of the previous
+  session (4 PM New York). If this chart's price then is more than 25 points away, the chart is
+  probably another contract month: the info box says so and the levels are not drawn.
+- **Accuracy:** the conversion is good to a point or two (the ratio moves a little during the
+  day). The levels are our own from free Yahoo data and will not match another trader's tool
+  exactly.
+- **Not on other markets:** on anything other than NQ / MNQ it draws nothing and the info box
+  says why.

@@ -5,7 +5,11 @@ Daily MNQ levels, news times and a research recap, read by the NinjaTrader
 
 **Latest file:** https://raw.githubusercontent.com/webeasy2431-gif/trading-levels/main/daily/latest.json
 
-**NinjaTrader indicators:** [`ninjatrader/`](ninjatrader/): PropSim Levels and PropSim Footprint (install steps in its README).
+**ETF pivots file:** https://raw.githubusercontent.com/webeasy2431-gif/trading-levels/main/etf/latest.json
+(QQQ volume levels in NQ / MNQ prices, see [ETF pivots](#etf-pivots-etflatestjson)).
+
+**NinjaTrader indicators:** [`ninjatrader/`](ninjatrader/): PropSim Levels, PropSim Footprint, PropSim Velocity
+and PropSim ETF Pivots (install steps in its README).
 
 ## How it updates
 
@@ -46,3 +50,51 @@ and the previous file stays in place.
 
 Add a line to `ri_history.csv` when he shows a new value on stream
 (`date,product,ri,source`). The estimate recalibrates on the next run.
+
+## ETF pivots (`etf/latest.json`)
+
+QQQ volume levels and the QQQ open / close in Nasdaq-100 futures prices, drawn by the
+"PropSim ETF Pivots" indicator.
+
+**Updates:** every half hour on weekdays from 8:05 AM to 4:35 PM New York (9:05 AM to 5:35 PM
+in summer), by `.github/workflows/etf-pivots.yml` running `scripts/etf_pivots.py`. It can also
+be run by hand from the Actions tab ("ETF pivots (QQQ volume levels)" -> Run workflow).
+
+**Why QQQ only:** QQQ is about 75% of the dollar volume of the Nasdaq-100 ETFs (1-month median
+to 8 Dec 2026: QQQ 75%, TQQQ 12%, SQQQ 6%, QQQM 3%, QLD, PSQ and QID about 1% each). TQQQ and
+SQQQ are leveraged and reset every day, so their prices do not convert to index prices with a
+fixed ratio.
+
+**How the levels are worked out** (Yahoo Finance: QQQ 1-minute and daily bars, and NQ futures
+1-minute bars for the next two quarterly contracts):
+
+- **Volume levels:** each QQQ minute's volume is spread evenly over that minute's high-to-low
+  range in 1-cent steps, smoothed over +/-10 cents, and the highest peaks at least 40 cents
+  apart (about 16 NQ points) are kept. The highest is the **POC** (point of control), the
+  others are **HVNs** (high-volume nodes). Written for the last full session, today so far
+  (from 30 minutes after the open) and the last five full sessions together.
+- **Futures prices:** for each contract, the median of (NQ close / QQQ close) over the minutes
+  of the latest session in which both traded, times the QQQ price. **QQQ Close** uses the
+  official close and the ratio in the last minute of the session; **QQQ Open** the official
+  open and the ratio of the 9:30 opens. Checked on 7 / 8 Dec 2026: Close 26,494.00 and Open
+  26,573.00 (Dec contract), against QQQ Close 26,494.5 and QQQ Open 26,574.5 (26,573.75 on
+  MNQ) on the trader's chart: within 1.5 points.
+- **Both contract months:** prices are written for the front two quarterly contracts (for
+  example 12-26 and 03-27, about 280 points apart), so the indicator draws the one on the chart
+  after NinjaTrader rolls (Thursday 10 Dec 2026 for 12-26 -> 03-27).
+- **Bad volume in Yahoo's data:** Yahoo's QQQ 1-minute data often has 15 to 25 minutes a day
+  whose volume is the day's running total, not the minute's (28.6 million shares at 3:00 PM on
+  7 Dec, when a normal minute is about 60,000). Those minutes are left out, their count is in
+  `sessions[].badVolumeMinutes`, and a session whose remaining volume is over 110% of Yahoo's
+  daily volume gets no volume levels.
+
+These are our own volume levels from free data. They will not match another trader's tool
+exactly: on 8 Dec, two of the four volume lines read off the streamer's chart were within 7
+points of ours (today-so-far levels from free data, compared by eye from a screenshot).
+
+| Field | Meaning |
+|---|---|
+| `previousSession`, `developingSession` | The last full regular session (9:30 AM to 4 PM New York) and today's, if it is in progress. |
+| `sessions` | Per session: minutes, bad-volume minutes left out, volume used, Yahoo's daily volume, official open and close. |
+| `contracts` | Per NQ contract: month, NinjaTrader roll day, `ntFront`, the ratio and how many minutes it came from, the close and open ratios, and `check` (its price at the end of the last session, which the indicator compares with the chart). |
+| `levels` | `label`, `kind` (open / close / poc / hvn), `group` (openclose / previous / today / composite), `rank`, `qqq` (the QQQ price) and `prices` (per contract month, rounded to 0.25). |
