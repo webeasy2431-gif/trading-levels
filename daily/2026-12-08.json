@@ -13,19 +13,22 @@
       "price": 27120.0,
       "label": "PD High",
       "kind": "resistance",
-      "why": "Previous trading day's high (Mon 07 Dec)."
+      "why": "Previous trading day's high (Mon 07 Dec).",
+      "note": "Top of Monday's 745-pt range and the week high."
     },
     {
       "price": 26374.75,
       "label": "PD Low",
       "kind": "support",
-      "why": "Previous trading day's low (Mon 07 Dec)."
+      "why": "Previous trading day's low (Mon 07 Dec).",
+      "note": "Monday's low and the week low; Monday settled 116 pts above it, so it is the nearest level below."
     },
     {
       "price": 26490.75,
       "label": "PD Close",
       "kind": "reference",
-      "why": "Previous trading day's settlement price, Yahoo's daily close (Mon 07 Dec). A chart's last trade at 5 PM can differ."
+      "why": "Previous trading day's settlement price, Yahoo's daily close (Mon 07 Dec). A chart's last trade at 5 PM can differ.",
+      "note": "Monday's settlement, near the day's low after a 745-pt range."
     },
     {
       "price": 27793.0,
@@ -37,7 +40,8 @@
       "price": 26768.25,
       "label": "Prev Week Low",
       "kind": "support",
-      "why": "Low of the week of Mon 30 Nov."
+      "why": "Low of the week of Mon 30 Nov.",
+      "note": "Broken on Monday; now overhead, the first level above to get back over."
     },
     {
       "price": 27120.0,
@@ -61,7 +65,8 @@
       "price": 24976.0,
       "label": "Prev Month Low",
       "kind": "support",
-      "why": "Low of November 2026."
+      "why": "Low of November 2026.",
+      "note": "The next file level below the PD Low."
     }
   ],
   "atr14": 974.0,
@@ -207,6 +212,59 @@
       "inSession": false
     }
   ],
-  "recap": null,
+  "recap": {
+    "writtenAt": "2026-12-07T23:45:00-05:00",
+    "summary": "Nasdaq fell 1.49% Mon after -2.4% Fri: Nvidia -5.7% after delaying its quarterly filing over internal-control weaknesses, Tesla -10% as SpaceX merger talks ended, chip stocks weak; 10y ~5.0%. MNQ ranged 745 pts (26,374.75-27,120) and settled 26,490.75, 116 pts above the low. RBA held 4.85% at 10:30 PM. No high-impact US data Tue, but the Fed Wed 2 PM (25 bp hike to 4.00-4.25% expected), CPI Thu 8:30 AM and Nvidia headlines keep ranges wide (ATR ~974): smaller size. Key: PD Low / Week Low 26,374.75, Prev Week Low 26,768.25 overhead, PD High 27,120.",
+    "asia": "The RBA held its cash rate at 4.85% at 10:30 PM New York (unanimous, after five hikes this year); press conference 11:30 PM. No other high-impact Asian release on the calendar.",
+    "london": "No high-impact European release on the calendar for Tuesday.",
+    "newYork": "No high-impact US release Tuesday. Nvidia and AI headlines, this week's $119B of Treasury note and bond auctions and positioning before Wednesday's Fed and Thursday's CPI set the tone. Monday settled 116 pts above the PD Low, so 26,374.75 is the nearest level below.",
+    "themes": [
+      "AI and chip stocks under pressure: Nvidia's delayed quarterly filing, chipmaker selling, Bernstein's Micron downgrade",
+      "Fed still hiking: a 25 bp hike to 4.00-4.25% expected Wednesday; 10y yield near 5%",
+      "Oil firm on Middle East tension (Brent $93.03 Monday after the US military disabled a tanker in the Gulf of Oman)"
+    ],
+    "watch": [
+      "Acceptance below 26,374.75 (PD Low / Week Low) leaves no file level below until the Prev Month Low at 24,976.",
+      "Holding 26,374.75 and getting back above 26,768.25 (Prev Week Low, now overhead) would put the PD High 27,120 back in view.",
+      "Nvidia headlines can move NQ fast; use smaller size around them."
+    ],
+    "news": [
+      {
+        "when": "2026-12-07 (Mon, US session)",
+        "what": "Nvidia fell 5.7% to $130.87 after delaying its quarterly SEC filing and disclosing material weaknesses in its internal controls.",
+        "why": "Largest Nasdaq-100 weight; the news hit the whole AI and chip group.",
+        "source": "https://www.fool.com/coverage/stock-market-today/2026/12/07/stock-market-today-dec-7-nasdaq-slides-as-nvidia-s-troubles-deepen-and-tesla-plunges-10-on-spacex-merger-fallout/"
+      },
+      {
+        "when": "2026-12-07 (Mon)",
+        "what": "Tesla fell 10% after ending merger talks with SpaceX. Broadcom, AMD and Micron fell sharply (Bernstein downgraded Micron); CoreWeave fell more than 5% on a shelf offering; Meta rose more than 4%.",
+        "why": "The Nasdaq Composite closed -1.49% at 23,826.04 after -2.4% on Friday.",
+        "source": "https://www.cnbc.com/2026/12/06/stock-market-today-live-updates.html"
+      },
+      {
+        "when": "2026-12-07 (Mon)",
+        "what": "10-year Treasury yield 5.02%, 2-year 4.80% early Monday; Brent +1.67% to $93.03 after the US military disabled a commercial tanker in the Gulf of Oman; President Trump called for a 'giant' rate cut.",
+        "why": "Yields near 5% and oil-driven inflation worries weigh on tech.",
+        "source": "https://www.cnbc.com/2026/12/06/stock-market-today-live-updates.html"
+      },
+      {
+        "when": "2026-12-07 10:30 PM NY",
+        "what": "The RBA kept its cash rate at 4.85%; the decision was unanimous and follows five hikes this year.",
+        "why": "As forecast; little direct effect on NQ expected.",
+        "source": "https://www.abc.net.au/news/2026-12-08/rba-interest-rates-asx-markets-live-updates/107469304"
+      },
+      {
+        "when": "2026-12-09 2:00 PM NY (Wed)",
+        "what": "FOMC decision: a quarter-point hike to 4.00-4.25% is expected; projections at 2:00 PM, press conference 2:30 PM. CPI follows Thursday 8:30 AM (calendar forecast 3.7% y/y, core 2.9% y/y).",
+        "why": "A hawkish outlook or a hot CPI can extend the tech selling; softer news can bring a sharp bounce.",
+        "source": "https://www.cnbc.com/2026/12/06/stock-market-today-live-updates.html"
+      }
+    ],
+    "sources": [
+      "https://www.cnbc.com/2026/12/06/stock-market-today-live-updates.html",
+      "https://www.fool.com/coverage/stock-market-today/2026/12/07/stock-market-today-dec-7-nasdaq-slides-as-nvidia-s-troubles-deepen-and-tesla-plunges-10-on-spacex-merger-fallout/",
+      "https://www.abc.net.au/news/2026-12-08/rba-interest-rates-asx-markets-live-updates/107469304"
+    ]
+  },
   "recapNote": "The recap and the 'why' notes are added by the daily Claude research run."
 }
