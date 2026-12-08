@@ -2,30 +2,30 @@
   "version": 1,
   "market": "MNQ",
   "priceSource": "Yahoo Finance MNQ=F daily bars (CME Micro E-mini Nasdaq-100 futures)",
-  "generatedAt": "2026-12-07T01:37:29-05:00",
+  "generatedAt": "2026-12-07T21:57:43-05:00",
   "session": {
-    "tradingDay": "2026-12-07",
-    "start": "2026-12-06T18:00:00-05:00",
-    "end": "2026-12-07T17:00:00-05:00"
+    "tradingDay": "2026-12-08",
+    "start": "2026-12-07T18:00:00-05:00",
+    "end": "2026-12-08T17:00:00-05:00"
   },
   "levels": [
     {
-      "price": 27736.75,
+      "price": 27120.0,
       "label": "PD High",
       "kind": "resistance",
-      "why": "Previous trading day's high (Fri 04 Dec)."
+      "why": "Previous trading day's high (Mon 07 Dec)."
     },
     {
-      "price": 26818.0,
+      "price": 26374.75,
       "label": "PD Low",
       "kind": "support",
-      "why": "Previous trading day's low (Fri 04 Dec)."
+      "why": "Previous trading day's low (Mon 07 Dec)."
     },
     {
-      "price": 26937.75,
+      "price": 26490.75,
       "label": "PD Close",
       "kind": "reference",
-      "why": "Previous trading day's settlement price, Yahoo's daily close (Fri 04 Dec). A chart's last trade at 5 PM can differ."
+      "why": "Previous trading day's settlement price, Yahoo's daily close (Mon 07 Dec). A chart's last trade at 5 PM can differ."
     },
     {
       "price": 27793.0,
@@ -40,6 +40,18 @@
       "why": "Low of the week of Mon 30 Nov."
     },
     {
+      "price": 27120.0,
+      "label": "Week High",
+      "kind": "resistance",
+      "why": "High of this week so far."
+    },
+    {
+      "price": 26374.75,
+      "label": "Week Low",
+      "kind": "support",
+      "why": "Low of this week so far."
+    },
+    {
       "price": 28970.75,
       "label": "Prev Month High",
       "kind": "resistance",
@@ -52,28 +64,18 @@
       "why": "Low of November 2026."
     }
   ],
-  "atr14": 995.36,
+  "atr14": 974.0,
   "riskInterval": {
     "product": "NQ / MNQ",
     "manual": 295.0,
     "manualDate": "2026-12-07",
-    "estimate": 269.5,
+    "estimate": 266.0,
     "method": "price x stdev(20 daily log returns) x calibration factor",
     "factor": 0.3814,
     "calibratedOn": 3,
     "note": "Estimate, not the trader's number. The manual value is the last one the trader showed."
   },
   "events": [
-    {
-      "time": "2026-12-07T08:30:00-05:00",
-      "timeNY": "Mon 8:30 AM",
-      "currency": "EUR",
-      "title": "ECB President-Designate Hernandez de Cos Speaks",
-      "impact": "High",
-      "forecast": null,
-      "previous": null,
-      "inSession": true
-    },
     {
       "time": "2026-12-07T22:30:00-05:00",
       "timeNY": "Mon 10:30 PM",
@@ -82,7 +84,7 @@
       "impact": "High",
       "forecast": "4.85%",
       "previous": "4.85%",
-      "inSession": false
+      "inSession": true
     },
     {
       "time": "2026-12-07T22:30:00-05:00",
@@ -92,7 +94,7 @@
       "impact": "High",
       "forecast": null,
       "previous": null,
-      "inSession": false
+      "inSession": true
     },
     {
       "time": "2026-12-07T23:30:00-05:00",
@@ -102,7 +104,7 @@
       "impact": "High",
       "forecast": null,
       "previous": null,
-      "inSession": false
+      "inSession": true
     },
     {
       "time": "2026-12-09T14:00:00-05:00",
