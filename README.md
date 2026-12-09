@@ -75,8 +75,11 @@ fixed ratio.
 - **Volume levels:** each QQQ minute's volume is spread evenly over that minute's high-to-low
   range in 1-cent steps, smoothed over +/-10 cents, and the highest peaks at least 40 cents
   apart (about 16 NQ points) are kept. The highest is the **POC** (point of control), the
-  others are **HVNs** (high-volume nodes). Written for the last full session, today so far
-  (from 30 minutes after the open) and the last five full sessions together.
+  others are **HVNs** (high-volume nodes). Written for the last full session, each earlier
+  session in the data (up to four more, the last week), today so far (from 30 minutes after the
+  open) and the last five full sessions together. Levels of the last and earlier sessions say
+  whether they are **untested**: QQQ has not traded at that price in regular hours since (today
+  so far included).
 - **Futures prices:** for each contract, the median of (NQ close / QQQ close) over the minutes
   of the latest session in which both traded, times the QQQ price. **QQQ Close** uses the
   official close and the median ratio over the session's last 10 minutes; **QQQ Open** the
@@ -103,4 +106,4 @@ points of ours (today-so-far levels from free data, compared by eye from a scree
 | `previousSession`, `developingSession` | The last full regular session (9:30 AM to 4 PM New York) and today's, if it is in progress. |
 | `sessions` | Per session: minutes, bad-volume minutes left out, volume used, Yahoo's daily volume, official open and close. |
 | `contracts` | Per NQ contract: month, NinjaTrader roll day, `ntFront`, the ratio and how many minutes it came from, the close and open ratios, and `check` (its price at the end of the last session, which the indicator compares with the chart). |
-| `levels` | `label`, `kind` (open / close / poc / hvn), `group` (openclose / previous / today / composite), `rank`, `qqq` (the QQQ price) and `prices` (per contract month, rounded to 0.25). |
+| `levels` | `label`, `kind` (open / close / poc / hvn), `group` (openclose / previous / earlier / today / composite), `session`, `rank`, `qqq` (the QQQ price), `untested` (previous and earlier only) and `prices` (per contract month, rounded to 0.25). |

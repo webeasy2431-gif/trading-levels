@@ -1,6 +1,6 @@
 // PropSim ETF Pivots for NinjaTrader 8
-// QQQ volume levels (point of control and high-volume nodes) and the QQQ open / close, in NQ / MNQ
-// prices for the contract month on the chart. QQQ is the biggest Nasdaq-100 ETF (about 75% of their
+// QQQ volume levels (point of control and high-volume nodes) of the last session, the earlier sessions
+// of the week and today so far, and the QQQ open / close, in NQ / MNQ prices for the contract month on the chart. QQQ is the biggest Nasdaq-100 ETF (about 75% of their
 // dollar volume). A futures data feed has no QQQ data, so the levels come from a file the
 // trading-levels repository makes from Yahoo Finance data every half hour in New York hours
 // (etf/latest.json). The file shows how each level was worked out.
@@ -43,6 +43,7 @@ namespace NinjaTrader.NinjaScript.Indicators
 		private class EtfLevel
 		{
 			public string Label; public string Kind; public string Group; public int Rank; public double Qqq;
+			public bool Untested;   // QQQ has not traded at it in regular hours since (previous and earlier sessions)
 			public Dictionary<string, double> Prices = new Dictionary<string, double>();   // contract month "2026-12" -> price
 		}
 		private class EtfContract
@@ -95,6 +96,8 @@ namespace NinjaTrader.NinjaScript.Indicators
 
 				ShowOpenClose = true;
 				PreviousCount = 4;
+				EarlierCount = 3;
+				EarlierUntestedOnly = true;
 				TodayCount = 3;
 				CompositeCount = 0;
 
@@ -112,6 +115,7 @@ namespace NinjaTrader.NinjaScript.Indicators
 
 				OpenCloseBrush = Brushes.Gold;
 				PreviousBrush = Brushes.DeepSkyBlue;
+				EarlierBrush = Brushes.LightSteelBlue;
 				TodayBrush = Brushes.LimeGreen;
 				CompositeBrush = Brushes.Orchid;
 				InfoBackBrush = Brushes.Black;
@@ -232,6 +236,7 @@ namespace NinjaTrader.NinjaScript.Indicators
 				Brush brush; int count;
 				if (l.Group == "openclose") { if (!ShowOpenClose) continue; brush = OpenCloseBrush; count = int.MaxValue; }
 				else if (l.Group == "previous") { brush = PreviousBrush; count = PreviousCount; }
+				else if (l.Group == "earlier") { if (EarlierUntestedOnly && !l.Untested) continue; brush = EarlierBrush; count = EarlierCount; }
 				else if (l.Group == "today") { brush = TodayBrush; count = TodayCount; }
 				else if (l.Group == "composite") { brush = CompositeBrush; count = CompositeCount; }
 				else continue;
@@ -338,6 +343,7 @@ namespace NinjaTrader.NinjaScript.Indicators
 					{
 						Label = Get(l, "label") as string ?? "QQQ level", Kind = Get(l, "kind") as string, Group = Get(l, "group") as string,
 						Rank = (int)ToD(Get(l, "rank")), Qqq = ToD(Get(l, "qqq")),
+						Untested = Get(l, "untested") is bool && (bool)Get(l, "untested"),
 					};
 					Dictionary<string, object> prices = Get(l, "prices") as Dictionary<string, object>;
 					if (prices != null)
@@ -703,9 +709,13 @@ namespace NinjaTrader.NinjaScript.Indicators
 		public bool ShowOpenClose { get; set; }
 		[Range(0, 6)][Display(Name = "Previous session: POC + nodes", Description = "How many of the last full session's volume levels to draw: 1 = the POC only, 4 = the POC and the next 3 nodes. 0 = none.", Order = 2, GroupName = "1. Levels")]
 		public int PreviousCount { get; set; }
-		[Range(0, 6)][Display(Name = "Today so far: POC + nodes", Description = "Volume levels of today's session so far (from 30 minutes after the 9:30 open, updated every half hour). 0 = none.", Order = 3, GroupName = "1. Levels")]
+		[Range(0, 6)][Display(Name = "Earlier sessions: POC + nodes", Description = "The same for each session before the last one in the file (up to four, the last week): 1 = each one's POC, 3 = its POC and next 2 nodes. Useful when price is back in an area an earlier session traded. 0 = none.", Order = 3, GroupName = "1. Levels")]
+		public int EarlierCount { get; set; }
+		[Display(Name = "Earlier sessions: only levels not traded at since", Description = "Draw an earlier session's level only if QQQ has not traded at that price in regular hours since (today so far included), so price has not been back to it. Off: draw them all.", Order = 4, GroupName = "1. Levels")]
+		public bool EarlierUntestedOnly { get; set; }
+		[Range(0, 6)][Display(Name = "Today so far: POC + nodes", Description = "Volume levels of today's session so far (from 30 minutes after the 9:30 open, updated every half hour). 0 = none.", Order = 5, GroupName = "1. Levels")]
 		public int TodayCount { get; set; }
-		[Range(0, 6)][Display(Name = "Last 5 sessions together: POC + nodes", Description = "Volume levels of up to the last five full sessions added together. 0 = none.", Order = 4, GroupName = "1. Levels")]
+		[Range(0, 6)][Display(Name = "Last 5 sessions together: POC + nodes", Description = "Volume levels of up to the last five full sessions added together. 0 = none.", Order = 6, GroupName = "1. Levels")]
 		public int CompositeCount { get; set; }
 
 		// 2. Display
@@ -737,11 +747,13 @@ namespace NinjaTrader.NinjaScript.Indicators
 		[Browsable(false)] public string OpenCloseBrushSerialize { get { return Serialize.BrushToString(OpenCloseBrush); } set { OpenCloseBrush = Serialize.StringToBrush(value); } }
 		[XmlIgnore][Display(Name = "Previous session", Order = 2, GroupName = "4. Colours")] public Brush PreviousBrush { get; set; }
 		[Browsable(false)] public string PreviousBrushSerialize { get { return Serialize.BrushToString(PreviousBrush); } set { PreviousBrush = Serialize.StringToBrush(value); } }
-		[XmlIgnore][Display(Name = "Today so far", Order = 3, GroupName = "4. Colours")] public Brush TodayBrush { get; set; }
+		[XmlIgnore][Display(Name = "Earlier sessions", Order = 3, GroupName = "4. Colours")] public Brush EarlierBrush { get; set; }
+		[Browsable(false)] public string EarlierBrushSerialize { get { return Serialize.BrushToString(EarlierBrush); } set { EarlierBrush = Serialize.StringToBrush(value); } }
+		[XmlIgnore][Display(Name = "Today so far", Order = 4, GroupName = "4. Colours")] public Brush TodayBrush { get; set; }
 		[Browsable(false)] public string TodayBrushSerialize { get { return Serialize.BrushToString(TodayBrush); } set { TodayBrush = Serialize.StringToBrush(value); } }
-		[XmlIgnore][Display(Name = "Last 5 sessions", Order = 4, GroupName = "4. Colours")] public Brush CompositeBrush { get; set; }
+		[XmlIgnore][Display(Name = "Last 5 sessions", Order = 5, GroupName = "4. Colours")] public Brush CompositeBrush { get; set; }
 		[Browsable(false)] public string CompositeBrushSerialize { get { return Serialize.BrushToString(CompositeBrush); } set { CompositeBrush = Serialize.StringToBrush(value); } }
-		[XmlIgnore][Display(Name = "Info box background", Order = 5, GroupName = "4. Colours")] public Brush InfoBackBrush { get; set; }
+		[XmlIgnore][Display(Name = "Info box background", Order = 6, GroupName = "4. Colours")] public Brush InfoBackBrush { get; set; }
 		[Browsable(false)] public string InfoBackBrushSerialize { get { return Serialize.BrushToString(InfoBackBrush); } set { InfoBackBrush = Serialize.StringToBrush(value); } }
 		#endregion
 	}

@@ -272,27 +272,44 @@ def main(now=None):
         }
     developing_nodes = bool(developing) and len(sess[developing]) >= MIN_DEVELOPING
 
+    # A session's name in labels: its weekday, with the date added if the weekday is there twice.
+    days_seen = [d.strftime("%a") for d in whole]
+    def name_of(d):
+        return d.strftime("%a") if days_seen.count(d.strftime("%a")) == 1 else f"{d:%a} {d.day}"
+
     # QQQ levels (prices in QQQ dollars); converted per contract below.
     levels = []
     pc = info[prev]["officialClose"]
     if pc:
-        levels.append({"label": f"QQQ Close {info[prev]['day']}", "kind": "close", "group": "openclose", "session": prev.isoformat(), "qqq": pc})
+        levels.append({"label": f"QQQ Close {name_of(prev)}", "kind": "close", "group": "openclose", "session": prev.isoformat(), "qqq": pc})
     open_day = developing or prev
     po = info[open_day]["officialOpen"]
     if po:
-        levels.append({"label": f"QQQ Open {info[open_day]['day']}", "kind": "open", "group": "openclose", "session": open_day.isoformat(), "qqq": po})
+        levels.append({"label": f"QQQ Open {name_of(open_day)}", "kind": "open", "group": "openclose", "session": open_day.isoformat(), "qqq": po})
 
-    def add_nodes(minutes, vols, group, name, session):
+    # "untested": QQQ has not traded at the level in any later regular-hours minute in the data
+    # (today's so far included), so price has not been back to it since.
+    def later_minutes(d):
+        return [t for dd in whole if dd > d for t in sess[dd]]
+
+    def add_nodes(minutes, vols, group, name, session, since=None):
         if vols is None:
             return
         for rank, (k, share) in enumerate(peaks(profile(minutes, vols, qbars), NODES_KEPT), 1):
             kind = "poc" if rank == 1 else "hvn"
-            levels.append({"label": f"QQQ {'POC' if rank == 1 else 'HVN'} {name}", "kind": kind, "group": group,
-                           "session": session, "rank": rank, "share": round(share, 4), "qqq": round(k / 100, 2)})
+            lv = {"label": f"QQQ {'POC' if rank == 1 else 'HVN'} {name}", "kind": kind, "group": group,
+                  "session": session, "rank": rank, "share": round(share, 4), "qqq": round(k / 100, 2)}
+            if since is not None:
+                q = k / 100
+                lv["untested"] = not any(qbars[t][2] <= q <= qbars[t][1] for t in since)
+            levels.append(lv)
 
-    add_nodes(sess[prev], clean[prev], "previous", info[prev]["day"], prev.isoformat())
+    add_nodes(sess[prev], clean[prev], "previous", name_of(prev), prev.isoformat(), later_minutes(prev))
+    # The sessions before the previous one, newest first: the levels of a session price is back in.
+    for d in reversed(done[:-1]):
+        add_nodes(sess[d], clean[d], "earlier", name_of(d), d.isoformat(), later_minutes(d))
     if developing_nodes:
-        add_nodes(sess[developing], clean[developing], "today", info[developing]["day"] + " so far", developing.isoformat())
+        add_nodes(sess[developing], clean[developing], "today", name_of(developing) + " so far", developing.isoformat())
     comp = done[-COMPOSITE_SESSIONS:]
     if len(comp) >= 3 and all(clean[d] is not None for d in comp):
         mins = [t for d in comp for t in sess[d]]
@@ -350,7 +367,8 @@ def main(now=None):
         "generatedAt": dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "source": "Yahoo Finance: QQQ 1-minute and daily bars, NQ futures 1-minute bars",
         "method": ("Volume levels: QQQ 1-minute volume spread over each minute's range, smoothed +/-10 cents, "
-                   "peaks 40 cents apart. Futures price = QQQ price x the median ratio of contract to QQQ closes "
+                   "peaks 40 cents apart, for the previous session, each earlier session in the data, today so far and the "
+                   "last 5 sessions together; 'untested' = QQQ has not traded at the level in regular hours since. Futures price = QQQ price x the median ratio of contract to QQQ closes "
                    "in the latest session; QQQ Close and Open use the median over that session's last or first 10 minutes."),
         "previousSession": prev.isoformat(),
         "developingSession": developing.isoformat() if developing else None,

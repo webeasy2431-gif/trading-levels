@@ -296,6 +296,10 @@ updates every half hour in New York hours (`etf/latest.json`; how it is worked o
   session's.
 - **Previous session** (blue): its **POC** (solid, the price with the most volume) and the next
   biggest **HVNs** (dashed, high-volume nodes).
+- **Earlier sessions** (light steel blue): the same for each session before that, up to four
+  (the last week), newest first, e.g. *QQQ POC Mon*. By default only levels QQQ has not traded at
+  in regular hours since (untested), POC + 2 nodes each. They matter when price is back in an
+  area an earlier session traded, below or above everything the last session did.
 - **Today so far** (green): the same for today's session, from 30 minutes after the 9:30 open,
   updated every half hour.
 - **Last 5 sessions together** (pink, off by default): the volume of the last five full sessions
@@ -324,14 +328,15 @@ never overlap, and keep clear of the info box.
 ## Settings
 
 - **1. Levels:** QQQ open and close (on), previous session POC + nodes (4 = the POC and 3
-  nodes), today so far (3), last 5 sessions together (0 = off). 0 hides a group.
+  nodes), earlier sessions POC + nodes (3 each) and *only levels not traded at since* (on),
+  today so far (3), last 5 sessions together (0 = off). 0 hides a group.
 - **2. Display:** labels right or left edge, font sizes, off-chart tags (on), **Fit the levels on
   the chart** (off: on, the automatic price scale takes in every drawn level as well as the bars,
   so all the lines are on screen; far-away levels squeeze the bars; it needs the indicator's
   **Auto scale** box in the Visual section ticked, as it is by default), info box on / off, the
   contract check (allowed difference 25 points; hide levels when it fails: on).
 - **3. File:** web address (or a file path) and how often to reload it (15 minutes).
-- **4. Colours:** one per group, and the info box background.
+- **4. Colours:** one per group (earlier sessions: light steel blue), and the info box background.
 
 ## Notes
 
