@@ -13,17 +13,22 @@ ny_minutes() { echo $((10#$(TZ=America/New_York date +%H) * 60 + 10#$(TZ=America
 ny_weekday() { TZ=America/New_York date +%u; }    # 1 = Monday ... 7 = Sunday
 
 save() {
-  git add etf/
-  if git diff --cached --quiet; then echo "No changes"; return; fi
-  # Only the time it was made changed (after the close, or a market holiday): nothing to save.
-  if [ -z "$(git diff --cached -U0 etf/ | grep '^[+-] ' | grep -v '"generatedAt"')" ]; then
-    git reset -q etf/ && git checkout -q -- etf/
-    echo "Levels unchanged"
-    return
-  fi
-  git commit -q -m "ETF pivots $(date -u +%Y-%m-%dT%H:%MZ)"
+  # The new file is always the newest (etf_pivots.py never reads the old one), so each try starts
+  # from the latest commit on GitHub and adds it there. "reset --mixed" moves the branch without
+  # touching the files on disk, so a run checked out before someone else's push can't conflict.
   for i in 1 2 3; do
-    git pull -q --rebase origin "${GITHUB_REF_NAME}" && git push -q && return
+    if git fetch -q origin "${GITHUB_REF_NAME}" && git reset -q --mixed FETCH_HEAD; then
+      git add etf/
+      if git diff --cached --quiet; then echo "No changes"; return; fi
+      # Only the time it was made changed (after the close, or a market holiday): nothing to save.
+      if [ -z "$(git diff --cached -U0 etf/ | grep '^[+-] ' | grep -v '"generatedAt"')" ]; then
+        git reset -q etf/ && git checkout -q -- etf/
+        echo "Levels unchanged"
+        return
+      fi
+      git commit -q -m "ETF pivots $(date -u +%Y-%m-%dT%H:%MZ)" &&
+        git push -q origin "HEAD:${GITHUB_REF_NAME}" && return
+    fi
     sleep $((i * 10))
   done
   echo "::warning::could not push this update"
