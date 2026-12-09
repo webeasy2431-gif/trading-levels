@@ -135,7 +135,7 @@ interview and on the clips:
 | "lights up these numbers in bold when there is an imbalance of 400% or more" | Numbers turn **bold** (green for buyers, red for sellers) at a **400% diagonal imbalance**: the ask at a price is at least 4x the bid one row lower, or the bid at a price is at least 4x the ask one row higher. To make them stand out they also get a light green / red box behind them, and a slightly larger font where the row is tall enough (zoom in on the price axis if they stay normal size). |
 | POC, bid/ask volume profile, "delta candles at lower wicks" | Gold box = the candle's **point of control**, blue shading = its **volume profile**, gold square beside the candle = **POC in a wick** (outside the body, a sign of absorption there). |
 | "20,000 contracts per five minutes" as the participation threshold | During New York hours (9:30 AM to 4 PM) candles under 20,000 contracts are greyed out and give no entry signal. Outside those hours there is no threshold unless you set one (separate setting), because overnight volume is always lower. |
-| Sellers aggressive at the zone, then "a real aggression coming back the other way from the buyers, and I wait... I want to see us try again. And when we try again and we fail for the second time and flip again, I'm going long." | Optional markers, each starting with the direction of the trade it is building towards: **LONG: sell aggr.** (new low with negative delta), **LONG: 1st flip, wait** (positive delta with bold buy numbers, low holding), then an **arrow and "LONG: 2nd flip"** once sellers have tried again near the low and failed and buyers flip again, with the stop one tick under the lowest low of the sequence. Mirrored for shorts (**SHORT: buy aggr.** ...). |
+| Sellers aggressive at the zone, then "a real aggression coming back the other way from the buyers, and I wait... I want to see us try again. And when we try again and we fail for the second time and flip again, I'm going long." | Optional markers, each starting with the direction of the trade it is building towards: **LONG: sell aggr.** (new low with negative delta), **LONG: 1st flip, wait** (positive delta with bold buy numbers, low holding), then an **arrow and "LONG: 2nd flip"** once sellers have tried again near the low and failed and buyers flip again, with the stop one tick under the lowest low of the sequence. Mirrored for shorts (**SHORT: buy aggr.** ...). While the live candle meets every condition for that second flip so far, a boxed **"LONG: 2nd flip forming?  stop ..."** (or SHORT) shows where the arrow would go, so you can get ready before the close. |
 | "every single time they continue putting in the effort, getting that result, I begin to trail behind that aggression" | **Trail guide**: after a signal, a short line that only moves up when a candle has positive delta and closes higher (effort -> result), and "trail hit" when price trades through it. |
 
 The markers are a coded reading of what he describes, to help you see the pattern. They are
@@ -187,7 +187,8 @@ GEX, value areas); use PropSim Levels for the levels.
   stacked imbalance zones (3+ bold rows in a row, extended to the right; off by default).
 - **3. Creamer entry sequence:** markers on / off, how far back a "new low" looks (6 candles),
   reset after 12 candles, bold rows needed for a flip (2), retest zone (40 ticks = 10 points),
-  break tolerance (4 ticks), trail guide, alert on the second flip.
+  break tolerance (4 ticks), trail guide, alert on the second flip, show a 2nd flip forming on
+  the live candle (on).
 - **4. Display / 5. Colours:** minimum row height and column width for numbers, font size,
   thin candles, memory, imbalance numbers: extra size (2 points, used only where the row has
   room) and tinted box (on), match chart colours (white or dark background), colours.
@@ -197,7 +198,15 @@ GEX, value areas); use PropSim Levels for the levels.
 - Totals are checked against NinjaTrader's own candle volume; the volume strip shows the
   candle's real volume, and `*` marks a candle whose footprint missed some trades.
 - Bold numbers on the candle still forming can change until it closes; the entry sequence only
-  uses closed candles.
+  uses closed candles. The arrow and alert for a second flip come on the first trade of the next
+  candle, at about the signal candle's close.
+- "2nd flip forming?" is a preview, not a signal: it shows while the live candle meets every
+  condition so far (delta, bold numbers, retest, close direction) and disappears if one stops
+  holding. Under the volume threshold it adds "(volume N of 20,000 so far)", because the arrow
+  needs that volume by the close (otherwise it gets the grey "2nd flip (low volume)" and no
+  arrow). It uses the same rules as the arrow; the stop shown is the one the arrow would print
+  if the candle closed at that moment. It only shows on the candle forming
+  now (live data or Playback), never on candles loaded from history.
 - Renko and Line Break bars don't support Tick Replay (NinjaTrader limitation); use time,
   tick or range bars.
 

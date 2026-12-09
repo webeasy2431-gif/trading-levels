@@ -83,6 +83,17 @@ namespace NinjaTrader.NinjaScript.Indicators
 		private bool longRetest, shortRetest;
 		private double trailLong, trailShort;
 
+		// A finished copy of the sequence state after the last closed candle, for the "2nd flip forming"
+		// preview, which the chart's own thread works out while drawing (it never sees a half-updated state).
+		private class SeqState
+		{
+			public int Bar;
+			public int LongState, ShortState, LongStateBar, ShortStateBar;
+			public double LongExtreme, ShortExtreme, LongLowest, ShortHighest;
+			public bool LongRetest, ShortRetest;
+		}
+		private volatile SeqState seqAfter;
+
 		// Rendering resources.
 		private SharpDX.DirectWrite.TextFormat fmtNormal, fmtBold, fmtStats, fmtImb;
 		private TimeZoneInfo chartTz, nyTz;                    // for the New York hours participation rule
@@ -132,6 +143,7 @@ namespace NinjaTrader.NinjaScript.Indicators
 				BreakToleranceTicks = 4;
 				ShowTrail = true;
 				SequenceAlerts = true;
+				ShowForming = true;
 
 				MinRowPixels = 9;
 				MinColumnPixels = 26;
@@ -314,6 +326,12 @@ namespace NinjaTrader.NinjaScript.Indicators
 				EvaluateSequence(snap, closed);
 				f.TrailLong = trailLong;
 				f.TrailShort = trailShort;
+				seqAfter = new SeqState
+				{
+					Bar = closed, LongState = longState, ShortState = shortState, LongStateBar = longStateBar, ShortStateBar = shortStateBar,
+					LongExtreme = longExtreme, ShortExtreme = shortExtreme, LongLowest = longLowest, ShortHighest = shortHighest,
+					LongRetest = longRetest, ShortRetest = shortRetest,
+				};
 			}
 		}
 
@@ -499,6 +517,50 @@ namespace NinjaTrader.NinjaScript.Indicators
 		private void Mark(string tag, string text, int ago, double y, System.Windows.Media.Brush brush, SimpleFont font)
 		{
 			Draw.Text(this, tag, false, text, ago, y, 0, brush, font, System.Windows.TextAlignment.Center, Brushes.Transparent, Brushes.Transparent, 0);
+		}
+
+		// What EvaluateSequence would say about the candle still forming if it closed now: the label for a
+		// second flip, or null. The same rules as the last step there (resets, partial footprint, retest,
+		// flip, close direction), without changing any state. Called under the sync lock.
+		private string FormingFlip(SeqState s, Foot f, int idx, out bool isLong)
+		{
+			isLong = false;
+			if (s == null || idx != s.Bar + 1 || idx < SequenceLookback + 1) return null;
+			long barVol = Bars.GetVolume(idx);
+			if (f.Volume < barVol * 0.98) return null;                      // partial footprint: never a signal
+			bool tick = UseTickRule(f);
+			long delta = tick ? f.DeltaT : f.DeltaQ;
+			List<long> buyKeys = new List<long>(), sellKeys = new List<long>();
+			foreach (long k in f.Rows.Keys)
+			{
+				if (IsBuyImbalance(f, k, tick)) buyKeys.Add(k);
+				if (IsSellImbalance(f, k, tick)) sellKeys.Add(k);
+			}
+			double hi = Bars.GetHigh(idx), lo = Bars.GetLow(idx), op = Bars.GetOpen(idx), cl = Bars.GetClose(idx);
+			double tol = BreakToleranceTicks * TickSize, zone = RetestZoneTicks * TickSize;
+			bool buyFlip = delta > 0 && buyKeys.Count >= ShiftMinImbalances;
+			bool sellFlip = delta < 0 && sellKeys.Count >= ShiftMinImbalances;
+			double stop = 0;
+			if (s.LongState == 2 && idx - s.LongStateBar <= SequenceMaxBars && lo >= s.LongExtreme - tol)
+			{
+				bool inZone = lo <= s.LongExtreme + zone;
+				bool boldSellInZone = sellKeys.Any(k => RowLow(k) <= s.LongExtreme + zone);
+				if ((s.LongRetest || (inZone && boldSellInZone)) && buyFlip && cl > op) { isLong = true; stop = Math.Min(s.LongLowest, lo) - TickSize; }
+			}
+			if (stop == 0 && s.ShortState == 2 && idx - s.ShortStateBar <= SequenceMaxBars && hi <= s.ShortExtreme + tol)
+			{
+				bool inZone = hi >= s.ShortExtreme - zone;
+				bool boldBuyInZone = buyKeys.Any(k => RowLow(k) + rowSize - TickSize >= s.ShortExtreme - zone);
+				if ((s.ShortRetest || (inZone && boldBuyInZone)) && sellFlip && cl < op) stop = Math.Max(s.ShortHighest, hi) + TickSize;
+			}
+			if (stop == 0) return null;
+			string text = (isLong ? "LONG" : "SHORT") + ": 2nd flip forming?  stop " + Instrument.MasterInstrument.FormatPrice(stop);
+			if (LowParticipation(idx, barVol))
+			{
+				int threshold = InNyHours(Bars.GetTime(idx)) ? ParticipationThreshold : ParticipationThresholdOther;
+				text += "  (volume " + barVol.ToString("N0", CultureInfo.InvariantCulture) + " of " + threshold.ToString("N0", CultureInfo.InvariantCulture) + " so far)";
+			}
+			return text;
 		}
 		#endregion
 
@@ -707,6 +769,21 @@ namespace NinjaTrader.NinjaScript.Indicators
 				}
 			}
 
+			// A second flip forming on the live candle: a boxed label where its arrow would go. It can still
+			// change before the close; only the arrow at the close is the signal.
+			if (ShowSequence && ShowForming && State == State.Realtime && Bars.Count > 0)
+			{
+				int fIdx = Bars.Count - 1;
+				string forming = null; bool formingLong = false;
+				lock (sync)
+				{
+					Foot ff;
+					if (fIdx >= ChartBars.FromIndex && fIdx <= ChartBars.ToIndex && foots.TryGetValue(fIdx, out ff) && !ff.Final && ff.Rows.Count > 0)
+						forming = FormingFlip(seqAfter, ff, fIdx, out formingLong);
+				}
+				if (forming != null) DrawForming(chartControl, chartScale, fIdx, forming, formingLong, statsTop);
+			}
+
 			// Status line: how trades are being classified, and anything that limits the footprint.
 			List<string> notes = new List<string>();
 			if (anyTickRule && !anyQuotes) notes.Add(Aggressor == PsfAggressor.TickRule ? "Aggressor: tick rule (chosen in settings)" : "Aggressor: tick rule - the historical data has no real bid/ask");
@@ -765,6 +842,21 @@ namespace NinjaTrader.NinjaScript.Indicators
 					run = 1;
 				}
 			}
+		}
+
+		private void DrawForming(ChartControl cc, ChartScale cs, int idx, string text, bool isLong, float statsTop)
+		{
+			SharpDX.Direct2D1.Brush b = isLong ? dxBuy : dxSell;
+			float h = NumberFontSize + 10, w = text.Length * (NumberFontSize + 2) * 0.56f + 12;   // Consolas: 0.55 em per character
+			float x = cc.GetXByBarIndex(ChartBars, idx);
+			float y = cs.GetYByValue(isLong ? Bars.GetLow(idx) - 3 * rowSize : Bars.GetHigh(idx) + 3 * rowSize) - h / 2;
+			y = Math.Max(ChartPanel.Y + 2, Math.Min(y, statsTop - h - 2));
+			SharpDX.RectangleF r = new SharpDX.RectangleF(x - w / 2, y, w, h);
+			dxBack.Opacity = 0.85f;
+			RenderTarget.FillRectangle(r, dxBack);
+			dxBack.Opacity = 1f;
+			RenderTarget.DrawRectangle(r, b, 1f);
+			DrawStat(text, r, b, 1f);
 		}
 
 		private void DrawStat(string text, SharpDX.RectangleF rect, SharpDX.Direct2D1.Brush brush, float opacity)
@@ -889,6 +981,9 @@ namespace NinjaTrader.NinjaScript.Indicators
 
 		[Display(Name = "Alert on second flip", Order = 8, GroupName = "3. Creamer entry sequence")]
 		public bool SequenceAlerts { get; set; }
+
+		[Display(Name = "Show a 2nd flip forming on the live candle", Description = "While the candle still forming meets every second-flip condition so far, a boxed 'LONG / SHORT: 2nd flip forming?' with the stop shows where its arrow would go, so you can get ready. It can still change before the close: only the arrow at the close is the signal. Live data only.", Order = 9, GroupName = "3. Creamer entry sequence")]
+		public bool ShowForming { get; set; }
 
 		[Range(4, 60)]
 		[Display(Name = "Minimum row height for numbers (px)", Order = 1, GroupName = "4. Display")]
