@@ -300,11 +300,16 @@ updates every half hour in New York hours (`etf/latest.json`; how it is worked o
   updated every half hour.
 - **Last 5 sessions together** (pink, off by default): the volume of the last five full sessions
   added together. Last week's levels can be hundreds of points away.
-- **Info box** (bottom left): which contract's prices are drawn, the QQQ-to-futures ratio, when
-  the file was made, and any warning.
+- **Info box** (bottom left, above NinjaTrader's copyright line): which contract's prices are
+  drawn, the QQQ-to-futures ratio, when the file was made, and any warning.
+- **Off-chart tags:** NinjaTrader scales the chart to the bars, so levels far from the price are
+  above or below what you see. A tag at the top (▲) or bottom (▼) edge then names the nearest
+  one, how far it is from the last price, and how many more there are, e.g.
+  *▲ 6 levels above the chart, nearest: QQQ Open Tue 26575.25 (+162.75)*. To see the lines,
+  drag the price scale on the right to zoom out, or turn on **Fit the levels on the chart**.
 
 Levels on the same price share one label. Labels sit at the right edge, pushed apart so they
-never overlap.
+never overlap, and keep clear of the info box.
 
 ## Install and set up
 
@@ -320,8 +325,11 @@ never overlap.
 
 - **1. Levels:** QQQ open and close (on), previous session POC + nodes (4 = the POC and 3
   nodes), today so far (3), last 5 sessions together (0 = off). 0 hides a group.
-- **2. Display:** labels right or left edge, font sizes, info box on / off, the contract check
-  (allowed difference 25 points; hide levels when it fails: on).
+- **2. Display:** labels right or left edge, font sizes, off-chart tags (on), **Fit the levels on
+  the chart** (off: on, the automatic price scale takes in every drawn level as well as the bars,
+  so all the lines are on screen; far-away levels squeeze the bars; it needs the indicator's
+  **Auto scale** box in the Visual section ticked, as it is by default), info box on / off, the
+  contract check (allowed difference 25 points; hide levels when it fails: on).
 - **3. File:** web address (or a file path) and how often to reload it (15 minutes).
 - **4. Colours:** one per group, and the info box background.
 

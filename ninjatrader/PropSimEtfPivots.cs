@@ -58,7 +58,7 @@ namespace NinjaTrader.NinjaScript.Indicators
 			public List<EtfLevel> Levels = new List<EtfLevel>();
 		}
 		private class DrawLevel { public string Text; public double Price; public Brush Brush; public float Width; public bool Dashed; }
-		private class Row { public DrawLevel Level; public float Want, Y, W, H; public SharpDX.DirectWrite.TextLayout Layout; }
+		private class Row { public DrawLevel Level; public float Want, X, Y, W, H; public SharpDX.DirectWrite.TextLayout Layout; }
 
 		private TimeZoneInfo chartTz, nyTz;
 		private volatile EtfFile fileData;
@@ -91,6 +91,7 @@ namespace NinjaTrader.NinjaScript.Indicators
 				DrawOnPricePanel = true;
 				PaintPriceMarkers = false;
 				IsSuspendedWhileInactive = true;
+				IsAutoScale = true;    // the levels count only when "Fit the levels on the chart" is on
 
 				ShowOpenClose = true;
 				PreviousCount = 4;
@@ -99,6 +100,8 @@ namespace NinjaTrader.NinjaScript.Indicators
 
 				LabelSide = PseLabelSide.RightEdge;
 				LabelFontSize = 11;
+				ShowOffChart = true;
+				FitLevels = false;
 				ShowInfo = true;
 				InfoFontSize = 11;
 				CheckPoints = 25;
@@ -156,7 +159,7 @@ namespace NinjaTrader.NinjaScript.Indicators
 					info.Add("ETF Pivots: no levels for this chart: " + note);
 				else
 				{
-					info.Add(string.Format(CultureInfo.InvariantCulture, "ETF Pivots: QQQ levels in NQ {0} prices (QQQ x {1:0.0000}, the median over {2} matched minutes on {3}).",
+					info.Add(string.Format(CultureInfo.InvariantCulture, "ETF Pivots: QQQ levels in NQ / MNQ {0} prices (QQQ x {1:0.0000}, the median over {2} matched minutes on {3}).",
 						c.Name, c.Ratio, c.RatioMinutes, DayText(c.RatioSession)));
 					if (note != null) info.Add("Note: " + note);
 					bool failed;
@@ -440,24 +443,47 @@ namespace NinjaTrader.NinjaScript.Indicators
 		{
 			if (RenderTarget == null || ChartBars == null || ChartPanel == null) return;
 			if (pendingBuild && State == State.Realtime) { pendingBuild = false; Redraw(); }
+			SharpDX.DirectWrite.TextLayout infoLayout = null;
 			try
 			{
 				System.Windows.Media.Color bg = ChartBackgroundColor();
 				if (bg != dxMadeFor) { DisposeDx(); dxMadeFor = bg; }
-				List<DrawLevel> levels = drawLevels;
-				if (levels != null && levels.Count > 0) DrawLevels(chartControl, chartScale, levels);
+				// The info box is measured first so the labels keep clear of it, and drawn last so it sits on top.
 				string info = infoText;
-				if (!string.IsNullOrEmpty(info)) DrawInfo(info);
+				float infoX = 0, infoY = ChartPanel.Y + ChartPanel.H, infoW = 0;
+				if (!string.IsNullOrEmpty(info)) infoLayout = InfoLayout(info, out infoX, out infoY, out infoW);
+				List<DrawLevel> levels = drawLevels;
+				if (levels != null && levels.Count > 0) DrawLevels(chartControl, chartScale, levels, infoX - 4, infoX + infoW + 4, infoY - 3);
+				if (infoLayout != null) DrawInfo(infoLayout, infoX, infoY);
 			}
 			catch (Exception e)
 			{
 				if (!renderErrorShown) { renderErrorShown = true; Print("PropSim ETF Pivots: could not draw: " + e.Message); }
 			}
+			finally
+			{
+				if (infoLayout != null) infoLayout.Dispose();
+			}
+		}
+
+		// With "Fit the levels on the chart" on, the chart's automatic price scale takes in the levels as well
+		// as the bars (NinjaTrader combines this with the bars' own range). Off: the default (nothing added).
+		public override void OnCalculateMinMax()
+		{
+			List<DrawLevel> levels = drawLevels;
+			if (!FitLevels || levels == null || levels.Count == 0) { base.OnCalculateMinMax(); return; }
+			double lo = double.MaxValue, hi = double.MinValue;
+			foreach (DrawLevel l in levels) { lo = Math.Min(lo, l.Price); hi = Math.Max(hi, l.Price); }
+			MinValue = lo;
+			MaxValue = hi;
 		}
 
 		// Each level as a line across the chart, with its name and price in a column at one edge,
 		// pushed apart so no two labels overlap. A short line joins a label to its level when it had to move.
-		private void DrawLevels(ChartControl cc, ChartScale cs, List<DrawLevel> levels)
+		// Levels above or below what the chart shows get a tag at the top or bottom of the column instead:
+		// the nearest one, how far it is from the last price, and how many more there are.
+		// The column stops above the info box when the two would overlap (infoLeft..infoRight, from infoTop down).
+		private void DrawLevels(ChartControl cc, ChartScale cs, List<DrawLevel> levels, float infoLeft, float infoRight, float infoTop)
 		{
 			if (labelFormat == null)
 			{
@@ -477,12 +503,15 @@ namespace NinjaTrader.NinjaScript.Indicators
 			}
 			float top = ChartPanel.Y, bottom = ChartPanel.Y + ChartPanel.H, left = ChartPanel.X, right = ChartPanel.X + ChartPanel.W;
 			List<Row> rows = new List<Row>();
+			List<DrawLevel> above = new List<DrawLevel>(), below = new List<DrawLevel>();
+			Row upTag = null, downTag = null;
 			try
 			{
 				foreach (DrawLevel l in levels)
 				{
 					float y = cs.GetYByValue(l.Price);
-					if (y < top || y > bottom) continue;
+					if (y < top) { above.Add(l); continue; }
+					if (y > bottom) { below.Add(l); continue; }
 					SharpDX.Direct2D1.Brush lb = LineDx(l.Brush);
 					if (l.Dashed && dashStyle != null) RenderTarget.DrawLine(new SharpDX.Vector2(left, y), new SharpDX.Vector2(right, y), lb, l.Width, dashStyle);
 					else RenderTarget.DrawLine(new SharpDX.Vector2(left, y), new SharpDX.Vector2(right, y), lb, l.Width);
@@ -491,45 +520,97 @@ namespace NinjaTrader.NinjaScript.Indicators
 					r.W = r.Layout.Metrics.Width; r.H = r.Layout.Metrics.Height;
 					rows.Add(r);
 				}
-				if (rows.Count == 0) return;
-				rows = rows.OrderBy(r => r.Want).ToList();
-				float h = rows.Max(r => r.H) + 2, maxW = rows.Max(r => r.W);
-				for (int i = 0; i < rows.Count; i++)
-					rows[i].Y = Math.Max(rows[i].Want, i == 0 ? top + h / 2 : rows[i - 1].Y + h);
-				if (rows[rows.Count - 1].Y > bottom - h / 2)
+				if (ShowOffChart)
 				{
-					rows[rows.Count - 1].Y = bottom - h / 2;
+					double last = LastPrice();
+					if (above.Count > 0) upTag = OffChartTag(above.OrderBy(l => l.Price).First(), above.Count, true, last);
+					if (below.Count > 0) downTag = OffChartTag(below.OrderByDescending(l => l.Price).First(), below.Count, false, last);
+				}
+				List<Row> all = new List<Row>(rows);
+				if (upTag != null) all.Add(upTag);
+				if (downTag != null) all.Add(downTag);
+				if (all.Count == 0) return;
+				rows = rows.OrderBy(r => r.Want).ToList();
+				// The labels share one column as wide as the widest label; each tag sits against the edge on its own,
+				// so a long tag does not push the labels away from the edge.
+				bool rightSide = LabelSide == PseLabelSide.RightEdge;
+				float h = all.Max(r => r.H) + 2, maxW = rows.Count > 0 ? rows.Max(r => r.W) : 0;
+				float colX = rightSide ? Math.Max(left + 16, right - maxW - 8) : left + 16;
+				float spanL = float.MaxValue, spanR = float.MinValue;
+				foreach (Row r in all)
+				{
+					r.X = r == upTag || r == downTag ? (rightSide ? Math.Max(left + 16, right - r.W - 8) : left + 16) : colX;
+					spanL = Math.Min(spanL, r.X - 3); spanR = Math.Max(spanR, r.X + r.W + 3);
+				}
+				float colBottom = bottom;
+				if (infoTop < bottom && spanL < infoRight && spanR > infoLeft) colBottom = Math.Max(top + h, infoTop - 2);
+				float rowTop = top + (upTag != null ? h : 0), rowBottom = colBottom - (downTag != null ? h : 0);
+				if (upTag != null) upTag.Y = top + h / 2;
+				if (downTag != null) downTag.Y = colBottom - h / 2;
+				for (int i = 0; i < rows.Count; i++)
+					rows[i].Y = Math.Max(rows[i].Want, i == 0 ? rowTop + h / 2 : rows[i - 1].Y + h);
+				if (rows.Count > 0 && rows[rows.Count - 1].Y > rowBottom - h / 2)
+				{
+					rows[rows.Count - 1].Y = rowBottom - h / 2;
 					for (int i = rows.Count - 2; i >= 0; i--) rows[i].Y = Math.Min(rows[i].Y, rows[i + 1].Y - h);
 				}
-				float colX = LabelSide == PseLabelSide.RightEdge ? Math.Max(left + 16, right - maxW - 8) : left + 16;
 				if (dxBack == null)
 				{
 					Brush back = cc.Properties.ChartBackground ?? Brushes.Black;
 					dxBack = back.ToDxBrush(RenderTarget);
 				}
-				foreach (Row r in rows)
+				foreach (Row r in all)
 				{
 					SharpDX.Direct2D1.Brush tb = TextDx(r.Level.Brush);
-					if (Math.Abs(r.Y - r.Want) > 1.5f)
+					if (r != upTag && r != downTag && Math.Abs(r.Y - r.Want) > 1.5f)
 					{
 						tb.Opacity = 0.6f;
-						RenderTarget.DrawLine(new SharpDX.Vector2(colX - 12, r.Want), new SharpDX.Vector2(colX - 3, r.Y), tb, 1f);
+						RenderTarget.DrawLine(new SharpDX.Vector2(r.X - 12, r.Want), new SharpDX.Vector2(r.X - 3, r.Y), tb, 1f);
 						tb.Opacity = 1f;
 					}
 					dxBack.Opacity = 0.8f;
-					RenderTarget.FillRectangle(new SharpDX.RectangleF(colX - 3, r.Y - h / 2, r.W + 6, h), dxBack);
+					RenderTarget.FillRectangle(new SharpDX.RectangleF(r.X - 3, r.Y - h / 2, r.W + 6, h), dxBack);
 					dxBack.Opacity = 1f;
-					RenderTarget.DrawTextLayout(new SharpDX.Vector2(colX, r.Y - r.H / 2), r.Layout, tb, SharpDX.Direct2D1.DrawTextOptions.NoSnap);
+					RenderTarget.DrawTextLayout(new SharpDX.Vector2(r.X, r.Y - r.H / 2), r.Layout, tb, SharpDX.Direct2D1.DrawTextOptions.NoSnap);
 				}
 			}
 			finally
 			{
 				foreach (Row r in rows) if (r.Layout != null) r.Layout.Dispose();
+				if (upTag != null && upTag.Layout != null) upTag.Layout.Dispose();
+				if (downTag != null && downTag.Layout != null) downTag.Layout.Dispose();
 			}
 		}
 
-		// Where the levels come from, bottom left (PropSim Levels uses the top left).
-		private void DrawInfo(string info)
+		// "(up arrow) 6 levels above the chart, nearest: QQQ Open Tue  26575.25 (+162.75)", in the nearest level's colour.
+		private Row OffChartTag(DrawLevel nearest, int count, bool up, double last)
+		{
+			string where = up ? "above" : "below";
+			string text = (up ? "\u25B2 " : "\u25BC ")
+				+ (count == 1 ? "Off the chart " + where + ": " : count + " levels " + where + " the chart, nearest: ")
+				+ nearest.Text;
+			if (!double.IsNaN(last))
+			{
+				double d = nearest.Price - last;
+				text += " (" + (d >= 0 ? "+" : "-") + Instrument.MasterInstrument.FormatPrice(Math.Abs(d)) + ")";
+			}
+			Row r = new Row { Level = nearest };
+			r.Layout = new SharpDX.DirectWrite.TextLayout(Core.Globals.DirectWriteFactory, text, labelFormat, 2000, 200);
+			r.W = r.Layout.Metrics.Width; r.H = r.Layout.Metrics.Height;
+			return r;
+		}
+
+		// The chart's last price, for the distance to a level off the chart.
+		private double LastPrice()
+		{
+			try { if (Bars != null && Bars.Count > 0) return Bars.GetClose(Bars.Count - 1); }
+			catch (Exception) { }
+			return double.NaN;
+		}
+
+		// Where the levels come from, bottom left (PropSim Levels uses the top left), above NinjaTrader's
+		// copyright line. Returns the laid-out text and where it goes; the caller disposes it.
+		private SharpDX.DirectWrite.TextLayout InfoLayout(string info, out float x, out float y, out float w)
 		{
 			if (infoFormat == null)
 			{
@@ -537,18 +618,23 @@ namespace NinjaTrader.NinjaScript.Indicators
 				infoFormat.WordWrapping = SharpDX.DirectWrite.WordWrapping.Wrap;
 			}
 			float maxW = Math.Max(80f, Math.Min(620f, ChartPanel.W - 24f));
-			using (SharpDX.DirectWrite.TextLayout layout = new SharpDX.DirectWrite.TextLayout(Core.Globals.DirectWriteFactory, info, infoFormat, maxW, Math.Max(20f, ChartPanel.H - 10f)))
+			SharpDX.DirectWrite.TextLayout layout = new SharpDX.DirectWrite.TextLayout(Core.Globals.DirectWriteFactory, info, infoFormat, maxW, Math.Max(20f, ChartPanel.H - 10f));
+			x = ChartPanel.X + 8;
+			y = Math.Max(ChartPanel.Y + 4, ChartPanel.Y + ChartPanel.H - layout.Metrics.Height - 30);
+			w = layout.Metrics.Width;
+			return layout;
+		}
+
+		private void DrawInfo(SharpDX.DirectWrite.TextLayout layout, float x, float y)
+		{
+			if (!IsHidden(InfoBackBrush))
 			{
-				float x = ChartPanel.X + 8, y = Math.Max(ChartPanel.Y + 4, ChartPanel.Y + ChartPanel.H - layout.Metrics.Height - 12);
-				if (!IsHidden(InfoBackBrush))
-				{
-					SharpDX.Direct2D1.Brush back = LineDx(InfoBackBrush);
-					back.Opacity = 0.7f;
-					RenderTarget.FillRectangle(new SharpDX.RectangleF(x - 4, y - 3, layout.Metrics.Width + 8, layout.Metrics.Height + 6), back);
-					back.Opacity = 1f;
-				}
-				RenderTarget.DrawTextLayout(new SharpDX.Vector2(x, y), layout, LineDx(IsHidden(InfoBackBrush) ? TextBrushForBackground() : Brushes.White), SharpDX.Direct2D1.DrawTextOptions.NoSnap);
+				SharpDX.Direct2D1.Brush back = LineDx(InfoBackBrush);
+				back.Opacity = 0.7f;
+				RenderTarget.FillRectangle(new SharpDX.RectangleF(x - 4, y - 3, layout.Metrics.Width + 8, layout.Metrics.Height + 6), back);
+				back.Opacity = 1f;
 			}
+			RenderTarget.DrawTextLayout(new SharpDX.Vector2(x, y), layout, LineDx(IsHidden(InfoBackBrush) ? TextBrushForBackground() : Brushes.White), SharpDX.Direct2D1.DrawTextOptions.NoSnap);
 		}
 
 		private Brush TextBrushForBackground() { return Luma(dxMadeFor) > 0.5 ? Brushes.Black : Brushes.White; }
@@ -627,13 +713,17 @@ namespace NinjaTrader.NinjaScript.Indicators
 		public PseLabelSide LabelSide { get; set; }
 		[Range(6, 30)][Display(Name = "Label font size", Order = 2, GroupName = "2. Display")]
 		public int LabelFontSize { get; set; }
-		[Display(Name = "Info box (bottom left)", Order = 3, GroupName = "2. Display")]
+		[Display(Name = "Tag levels that are off the chart", Description = "When levels are above or below the prices the chart shows, a tag at the top or bottom edge names the nearest one, its distance from the last price, and how many more there are.", Order = 3, GroupName = "2. Display")]
+		public bool ShowOffChart { get; set; }
+		[Display(Name = "Fit the levels on the chart", Description = "The chart's automatic price scale takes in the levels as well as the bars, so every level is on screen. Far-away levels squeeze the bars. Needs Auto scale (Visual section) ticked, as it is by default.", Order = 4, GroupName = "2. Display")]
+		public bool FitLevels { get; set; }
+		[Display(Name = "Info box (bottom left)", Order = 5, GroupName = "2. Display")]
 		public bool ShowInfo { get; set; }
-		[Range(6, 30)][Display(Name = "Info box font size", Order = 4, GroupName = "2. Display")]
+		[Range(6, 30)][Display(Name = "Info box font size", Order = 6, GroupName = "2. Display")]
 		public int InfoFontSize { get; set; }
-		[Range(1.0, 1000.0)][Display(Name = "Contract check: allowed difference (points)", Description = "The file's price for the contract at the last session's close against this chart's. Another contract month is hundreds of points away.", Order = 5, GroupName = "2. Display")]
+		[Range(1.0, 1000.0)][Display(Name = "Contract check: allowed difference (points)", Description = "The file's price for the contract at the last session's close against this chart's. Another contract month is hundreds of points away.", Order = 7, GroupName = "2. Display")]
 		public double CheckPoints { get; set; }
-		[Display(Name = "Hide levels when the contract check fails", Order = 6, GroupName = "2. Display")]
+		[Display(Name = "Hide levels when the contract check fails", Order = 8, GroupName = "2. Display")]
 		public bool HideOnCheckFail { get; set; }
 
 		// 3. File
