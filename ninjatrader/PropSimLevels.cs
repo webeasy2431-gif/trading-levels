@@ -143,8 +143,8 @@ namespace NinjaTrader.NinjaScript.Indicators
 				ShowFileLevels = true; ShowRecap = true; ShowNews = true; ShowPasteLevels = true;
 				EnableAlerts = true; ShowChartButtons = true; ShowGaps = true;
 
-				// 2. VARIS risk interval by product family (the trader's panel shown on stream for trading day 8 Dec 2026)
-				RiNq = 292.5; RiEs = 70; RiGc = 29.1; RiCl = 1.08; RiSi = 0.495; RiVix = 4.05;
+				// 2. VARIS risk interval by product family (the trader's panel for trading day 9 Dec 2026)
+				RiNq = 290; RiEs = 69.75; RiGc = 29.1; RiCl = 1.06; RiSi = 0.495; RiVix = 4.05;
 				RiYm = 421; RiRty = 59.5; RiBtc = 2490; RiNg = 0.038; Ri6E = 0; Ri6B = 0; Ri6J = 0;
 				RiOther = 5; ForceOther = false;
 				VixSymbol = "VX 12-26";
