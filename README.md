@@ -13,7 +13,8 @@ and PropSim ETF Pivots (install steps in its README).
 
 ## How it updates
 
-1. **Every day at 5:20 PM New York (6:20 PM in summer)**, the GitHub Action
+1. **Every day at 5:20 PM New York (6:20 PM in summer)**, with backups at 6:50 PM and 9:20 PM
+   because GitHub often starts scheduled runs hours late, the GitHub Action
    `.github/workflows/daily-levels.yml` runs `scripts/daily_levels.py` and saves
    `daily/latest.json` and `daily/<trading day>.json`. It can also be run by hand from
    the Actions tab ("Daily MNQ levels" -> Run workflow).
@@ -56,9 +57,12 @@ Add a line to `ri_history.csv` when he shows a new value on stream
 QQQ volume levels and the QQQ open / close in Nasdaq-100 futures prices, drawn by the
 "PropSim ETF Pivots" indicator.
 
-**Updates:** every half hour on weekdays from 8:05 AM to 4:35 PM New York (9:05 AM to 5:35 PM
-in summer), by `.github/workflows/etf-pivots.yml` running `scripts/etf_pivots.py`. It can also
-be run by hand from the Actions tab ("ETF pivots (QQQ volume levels)" -> Run workflow).
+**Updates:** every half hour on weekdays until 4:20 PM New York, by
+`.github/workflows/etf-pivots.yml` (`scripts/etf_loop.sh` running `scripts/etf_pivots.py`).
+GitHub often starts scheduled runs hours late or skips them, so the schedule only starts the
+day's run (from 8:05 AM New York in winter, 9:05 AM in summer, with hourly retries); once
+running it updates by itself and hands over to a new run before GitHub's 6-hour limit. It can
+also be run by hand from the Actions tab ("ETF pivots (QQQ volume levels)" -> Run workflow).
 
 **Why QQQ only:** QQQ is about 75% of the dollar volume of the Nasdaq-100 ETFs (1-month median
 to 8 Dec 2026: QQQ 75%, TQQQ 12%, SQQQ 6%, QQQM 3%, QLD, PSQ and QID about 1% each). TQQQ and

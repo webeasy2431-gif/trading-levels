@@ -3,8 +3,12 @@ name: Daily MNQ levels
 on:
   schedule:
     # 22:20 UTC = 5:20 PM New York in winter (6:20 PM in summer): after the CME close.
-    # Runs every day so the news calendar stays current over weekends too.
+    # Runs every day so the news calendar stays current over weekends too. GitHub often starts
+    # scheduled runs hours late or skips them, so two later times are backups (6:50 PM and
+    # 9:20 PM New York in winter); a run that finds nothing new saves nothing.
     - cron: '20 22 * * *'
+    - cron: '50 23 * * *'
+    - cron: '20 2 * * *'
   workflow_dispatch: {}
 
 permissions:
@@ -31,6 +35,9 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add daily/
           if git diff --cached --quiet; then echo "No changes"; exit 0; fi
+          if [ -z "$(git diff --cached -U0 daily/ | grep '^[+-] ' | grep -v '"generatedAt"')" ]; then
+            echo "Only the time it was made changed: nothing to save"; exit 0
+          fi
           git commit -m "Daily levels $(date -u +%Y-%m-%d)"
           git pull --rebase origin "${GITHUB_REF_NAME}"
           git push

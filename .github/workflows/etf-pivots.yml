@@ -2,13 +2,17 @@ name: ETF pivots (QQQ volume levels)
 
 on:
   schedule:
-    # Every half hour, 13:05 to 21:35 UTC on weekdays: 8:05 AM to 4:35 PM New York in winter,
-    # 9:05 AM to 5:35 PM in summer. Covers the 9:30 AM to 4 PM regular session and the close.
-    - cron: '5,35 13-21 * * 1-5'
+    # GitHub often starts scheduled runs hours late or skips them, so these only start the day's
+    # run (several chances): once started it updates every half hour by itself until 4:20 PM New
+    # York. 13:05 UTC = 8:05 AM New York in winter, 9:05 AM in summer. 21:45 UTC is an extra
+    # update after the close.
+    - cron: '5 13,14,15,16,17,18,19,20 * * 1-5'
+    - cron: '45 21 * * 1-5'
   workflow_dispatch: {}
 
 permissions:
   contents: write
+  actions: write     # to start the next run before this one reaches GitHub's 6-hour job limit
 
 concurrency:
   group: etf-pivots
@@ -17,23 +21,13 @@ concurrency:
 jobs:
   pivots:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 345
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - name: Calculate QQQ volume levels in NQ / MNQ prices
-        run: python scripts/etf_pivots.py
-      - name: Save to the repository
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add etf/
-          if git diff --cached --quiet; then echo "No changes"; exit 0; fi
-          git commit -m "ETF pivots $(date -u +%Y-%m-%dT%H:%MZ)"
-          for i in 1 2 3; do
-            git pull --rebase origin "${GITHUB_REF_NAME}" && git push && exit 0
-            sleep $((i * 10))
-          done
-          exit 1
+      - name: Update now, then every half hour until 4:20 PM New York
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/etf_loop.sh
