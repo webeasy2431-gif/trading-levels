@@ -2,30 +2,30 @@
   "version": 1,
   "market": "MNQ",
   "priceSource": "Yahoo Finance MNQ=F daily bars (CME Micro E-mini Nasdaq-100 futures)",
-  "generatedAt": "2026-12-09T00:40:57-05:00",
+  "generatedAt": "2026-12-09T18:25:59-05:00",
   "session": {
-    "tradingDay": "2026-12-09",
-    "start": "2026-12-08T18:00:00-05:00",
-    "end": "2026-12-09T17:00:00-05:00"
+    "tradingDay": "2026-12-10",
+    "start": "2026-12-09T18:00:00-05:00",
+    "end": "2026-12-10T17:00:00-05:00"
   },
   "levels": [
     {
-      "price": 26820.5,
+      "price": 27071.5,
       "label": "PD High",
       "kind": "resistance",
-      "why": "Previous trading day's high (Tue 08 Dec)."
+      "why": "Previous trading day's high (Wed 09 Dec)."
     },
     {
-      "price": 26411.5,
+      "price": 26950.25,
       "label": "PD Low",
       "kind": "support",
-      "why": "Previous trading day's low (Tue 08 Dec)."
+      "why": "Previous trading day's low (Wed 09 Dec)."
     },
     {
-      "price": 26713.0,
+      "price": 26964.0,
       "label": "PD Close",
       "kind": "reference",
-      "why": "Previous trading day's settlement price, Yahoo's daily close (Tue 08 Dec). A chart's last trade at 5 PM can differ."
+      "why": "Previous trading day's settlement price, Yahoo's daily close (Wed 09 Dec). A chart's last trade at 5 PM can differ."
     },
     {
       "price": 27793.0,
@@ -64,58 +64,18 @@
       "why": "Low of November 2026."
     }
   ],
-  "atr14": 943.29,
+  "atr14": 919.77,
   "riskInterval": {
     "product": "NQ / MNQ",
-    "manual": 290.0,
-    "manualDate": "2026-12-09",
-    "estimate": 284.0,
+    "manual": 290.5,
+    "manualDate": "2026-12-10",
+    "estimate": 289.0,
     "method": "price x stdev(20 daily log returns) x calibration factor",
-    "factor": 0.4231,
-    "calibratedOn": 5,
+    "factor": 0.4245,
+    "calibratedOn": 6,
     "note": "Estimate, not the trader's number. The manual value is the last one the trader showed."
   },
   "events": [
-    {
-      "time": "2026-12-09T14:00:00-05:00",
-      "timeNY": "Wed 2:00 PM",
-      "currency": "USD",
-      "title": "Federal Funds Rate",
-      "impact": "High",
-      "forecast": "4.25%",
-      "previous": "4.00%",
-      "inSession": true
-    },
-    {
-      "time": "2026-12-09T14:00:00-05:00",
-      "timeNY": "Wed 2:00 PM",
-      "currency": "USD",
-      "title": "FOMC Economic Projections",
-      "impact": "High",
-      "forecast": null,
-      "previous": null,
-      "inSession": true
-    },
-    {
-      "time": "2026-12-09T14:00:00-05:00",
-      "timeNY": "Wed 2:00 PM",
-      "currency": "USD",
-      "title": "FOMC Statement",
-      "impact": "High",
-      "forecast": null,
-      "previous": null,
-      "inSession": true
-    },
-    {
-      "time": "2026-12-09T14:30:00-05:00",
-      "timeNY": "Wed 2:30 PM",
-      "currency": "USD",
-      "title": "FOMC Press Conference",
-      "impact": "High",
-      "forecast": null,
-      "previous": null,
-      "inSession": true
-    },
     {
       "time": "2026-12-10T08:30:00-05:00",
       "timeNY": "Thu 8:30 AM",
@@ -124,7 +84,7 @@
       "impact": "High",
       "forecast": "0.2%",
       "previous": "0.3%",
-      "inSession": false
+      "inSession": true
     },
     {
       "time": "2026-12-10T08:30:00-05:00",
@@ -134,7 +94,7 @@
       "impact": "High",
       "forecast": "2.9%",
       "previous": "2.6%",
-      "inSession": false
+      "inSession": true
     },
     {
       "time": "2026-12-10T08:30:00-05:00",
@@ -144,7 +104,7 @@
       "impact": "High",
       "forecast": "-0.1%",
       "previous": "0.4%",
-      "inSession": false
+      "inSession": true
     },
     {
       "time": "2026-12-10T08:30:00-05:00",
@@ -154,7 +114,7 @@
       "impact": "High",
       "forecast": "3.7%",
       "previous": "3.7%",
-      "inSession": false
+      "inSession": true
     },
     {
       "time": "2026-12-11T02:00:00-05:00",
