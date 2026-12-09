@@ -1,6 +1,6 @@
 # NinjaTrader 8 indicators
 
-Four indicators, all drawing only (no order code: they never place, change or cancel orders).
+Five indicators, all drawing only (no order code: they never place, change or cancel orders).
 
 - **PropSim Levels** (`PropSimLevels.cs`): session levels, VWAP with VARIS-style bands, S/R,
   trendlines, opening gaps (NWOG / NDOG), the daily file's levels, recap and news.
@@ -10,6 +10,8 @@ Four indicators, all drawing only (no order code: they never place, change or ca
   compared with normal, who pushed it (buyers or sellers), fast / quiet candles and chop zones.
 - **PropSim ETF Pivots** (`PropSimEtfPivots.cs`): QQQ volume levels (POC and high-volume nodes)
   and the QQQ open / close, in NQ / MNQ prices for the contract on the chart.
+- **PropSim CVD** (`PropSimCvd.cs`): cumulative volume delta as a line in its own panel, reset
+  each session, with marks where price and CVD diverge.
 
 Jump to: [PropSim Footprint](#propsim-footprint) · [PropSim Velocity](#propsim-velocity) · [PropSim ETF Pivots](#propsim-etf-pivots)
 
@@ -362,3 +364,69 @@ never overlap, and keep clear of the info box.
   exactly.
 - **Not on other markets:** on anything other than NQ / MNQ it draws nothing and the info box
   says why.
+
+# PropSim CVD
+
+Cumulative volume delta (CVD) as a line in its own panel under the price chart: a running total
+of aggressive buying (trades at the ask) minus aggressive selling (trades at the bid), in
+contracts. Free (NinjaTrader's own Cumulative Delta is part of its paid Order Flow+ package).
+
+## What it shows
+
+- **The line** starts again from zero at each session start: above zero, buyers have been more
+  aggressive this session; below zero, sellers. A grey zero line is drawn, and the line is not
+  joined across a reset.
+- **Reading it** (as the trader draws it): price up with CVD up is a move driven by aggressive
+  buyers. If price keeps rising while the CVD flattens, the push is no longer coming from
+  aggressive buying; when the CVD then turns down while price is still near its high, sellers
+  are hitting the bid and passive buyers are absorbing it, and price often follows. The CVD
+  usually turns first. At a low after a selloff the same picture can mean the opposite
+  (sellers hitting the bid with no result: the absorption Chris Creamer buys), so location
+  matters.
+- **Divergence marks**, once a swing is confirmed:
+  - **Bearish (red):** price makes a higher swing high while the CVD makes a lower one. A dashed
+    red line joins the two price highs with "CVD div (bearish)", and a red line joins the two
+    CVD highs in the panel.
+  - **Bullish (green):** price makes a lower swing low while the CVD makes a higher one.
+  - A swing high is higher than the 3 candles before it and not lower than the 3 after it, so it
+    is confirmed, and marked, 3 candles after the high (on the first trade after the third
+    candle closes). It is never on the top candle in real time.
+  - The CVD value of a swing is the highest (for a low, the lowest) the CVD reached during that
+    candle. Swings are compared with the previous swing of the same kind, at most 60 candles
+    back, and never across a reset (the values are not comparable).
+  - A divergence is a warning, not an entry: price can keep going for a while after one.
+- **Note line** at the top of the panel: when the CVD was last reset, and whether Tick Replay is
+  off or the tick rule is in use.
+
+## Install and set up
+
+1. Download `PropSimCvd.cs`, put it in `Documents\NinjaTrader 8\bin\Custom\Indicators\`,
+   and press **F5** in the NinjaScript Editor. Send Claude a screenshot of any errors.
+2. **Tick Replay** as for PropSim Footprint (Tools -> Options -> Market Data -> Show Tick
+   Replay; chart -> Data Series -> Tick Replay). Without it the CVD starts from zero when the
+   chart loads instead of at the session start, and past candles are flat.
+3. Right-click the chart -> **Indicators** -> **PropSim CVD** -> Add -> OK. It opens in its own
+   panel below the price.
+
+## Settings
+
+- **1. CVD:** reset to zero at **6 PM New York** (default: the whole CME trading day, Asia and
+  London included; matches PropSim Levels' VWAP start), **9:30 AM New York** (the New York
+  session only) or **never**; aggressor method (Auto, as PropSim Footprint).
+- **2. Divergences:** show them (on), mark on the price chart (on), swing strength (3 candles
+  each side), most candles between the two swings (60), alert with sound when one is marked
+  (off; live data only).
+- **3. Colours:** bullish and bearish divergence. The CVD line's own colour and width are under
+  **Plots**.
+
+## Notes
+
+- Trades are classified exactly as in PropSim Footprint (see
+  [How it decides who was aggressive](#how-it-decides-who-was-aggressive)), so the CVD's change
+  over a candle equals that candle's delta in the footprint strip.
+- On the candle still forming, the line includes every trade except the very latest one, which
+  shows on the next tick. Closed candles are exact.
+- A candle belongs to the session its end time falls in (New York time, summer and winter
+  time handled): the 6:00-6:05 PM candle starts the new session, the 4:55-5:00 PM one ends the
+  old. Use intraday charts (minutes, seconds, ticks); on daily bars every bar would be its own
+  session.

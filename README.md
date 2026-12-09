@@ -8,8 +8,8 @@ Daily MNQ levels, news times and a research recap, read by the NinjaTrader
 **ETF pivots file:** https://raw.githubusercontent.com/webeasy2431-gif/trading-levels/main/etf/latest.json
 (QQQ volume levels in NQ / MNQ prices, see [ETF pivots](#etf-pivots-etflatestjson)).
 
-**NinjaTrader indicators:** [`ninjatrader/`](ninjatrader/): PropSim Levels, PropSim Footprint, PropSim Velocity
-and PropSim ETF Pivots (install steps in its README).
+**NinjaTrader indicators:** [`ninjatrader/`](ninjatrader/): PropSim Levels, PropSim Footprint, PropSim Velocity,
+PropSim ETF Pivots and PropSim CVD (install steps in its README).
 
 ## How it updates
 
