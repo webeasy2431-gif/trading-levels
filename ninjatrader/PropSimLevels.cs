@@ -70,8 +70,10 @@ namespace NinjaTrader.NinjaScript.Indicators
 		private volatile VwapSnap vwapSnap;
 
 		// Opening gaps: last session's close to this session's 6 PM open (NDOG); Friday's close to Sunday's open (NWOG).
+		// dayGaps holds every session's gap, oldest first (Sunday's too); dayGap is today's, if today began with one.
 		private class Gap { public double Close, Open; public int Bar; public DateTime Day; }
 		private readonly List<Gap> weekGaps = new List<Gap>();
+		private readonly List<Gap> dayGaps = new List<Gap>();
 		private Gap dayGap;
 		private double sessionOpen; private bool sessionOpenValid; private int sessionOpenBar = -1;
 
@@ -160,6 +162,7 @@ namespace NinjaTrader.NinjaScript.Indicators
 				TrendBreakTicks = 2;
 				FibLevels = "0, 0.5, 1";
 				WeekGapsToShow = 2;
+				DayGapsToShow = 3;
 				ShowGapMid = true;
 				LabelFontSize = 12;
 				LiveBands = true;
@@ -387,6 +390,8 @@ namespace NinjaTrader.NinjaScript.Indicators
 			{
 				Gap g = new Gap { Close = lastClose, Open = Open[0], Bar = CurrentBar, Day = ny.Date };
 				dayGap = g;
+				dayGaps.Add(g);
+				if (dayGaps.Count > 12) dayGaps.RemoveAt(0);
 				if (ny.DayOfWeek == DayOfWeek.Sunday)
 				{
 					weekGaps.Add(g);
@@ -640,16 +645,29 @@ namespace NinjaTrader.NinjaScript.Indicators
 			renderLabels = labelOrder;
 		}
 
-		// 6 PM open, this week's and earlier weeks' opening gaps (NWOG) and today's (NDOG).
+		// 6 PM open, this week's and earlier weeks' opening gaps (NWOG), and today's and earlier days' (NDOG).
 		private void DrawGaps()
 		{
 			if (sessionOpenValid) Level("SO", "6 PM open", sessionOpen, GapBrush, DashStyleHelper.Dot, sessionOpenBar, null);
 			int shown = 0;
-			Gap newestWeek = weekGaps.Count > 0 ? weekGaps[weekGaps.Count - 1] : null;
+			HashSet<int> weekBars = new HashSet<int>();
 			for (int i = weekGaps.Count - 1; i >= 0 && shown < WeekGapsToShow; i--, shown++)
+			{
 				DrawGap("NWOG" + shown, "NWOG " + weekGaps[i].Day.ToString("d MMM", CultureInfo.InvariantCulture), weekGaps[i]);
-			if (dayGap != null && (newestWeek == null || dayGap.Bar != newestWeek.Bar || WeekGapsToShow == 0))
-				DrawGap("NDOG", "NDOG", dayGap);
+				weekBars.Add(weekGaps[i].Bar);
+			}
+			// Daily gaps, newest first: today's is "NDOG", earlier ones carry the day the gap opened (the
+			// evening after that day's 5 PM close), e.g. "NDOG Mon 7 Dec". A Sunday gap drawn as an NWOG is
+			// not drawn again or counted; a day that opened at its close counts but has nothing to draw.
+			int days = 0;
+			for (int i = dayGaps.Count - 1; i >= 0 && days < DayGapsToShow; i--)
+			{
+				Gap g = dayGaps[i];
+				if (weekBars.Contains(g.Bar)) continue;
+				if (g == dayGap) DrawGap("NDOG", "NDOG", g);
+				else DrawGap("NDOG" + days, "NDOG " + g.Day.ToString("ddd d MMM", CultureInfo.InvariantCulture), g);
+				days++;
+			}
 		}
 
 		private void DrawGap(string key, string name, Gap g)
@@ -1419,8 +1437,9 @@ namespace NinjaTrader.NinjaScript.Indicators
 		[Display(Name = "New York opening range start", Order = 1, GroupName = "6. Levels")] public PslNyOpen NyOpenTime { get; set; }
 		[Display(Name = "Paste levels", Description = "e.g. RI 291.75, MHP 26684.28, WHP 26807.91 (label then price; separate with commas, semicolons or new lines). 'RI' sets the VARIS risk interval for this chart instead of drawing a line.", Order = 2, GroupName = "6. Levels")] public string PasteLevels { get; set; }
 		[Range(0, 8)][Display(Name = "Weekly opening gaps to show (NWOG)", Description = "This week's and earlier weeks'. Needs that many weeks of data on the chart.", Order = 3, GroupName = "6. Levels")] public int WeekGapsToShow { get; set; }
-		[Display(Name = "Gap middle line (50%)", Description = "Dotted line halfway between a gap's top and bottom (gaps wider than 8 ticks).", Order = 4, GroupName = "6. Levels")] public bool ShowGapMid { get; set; }
-		[Range(8, 24)][Display(Name = "Label font size", Order = 5, GroupName = "6. Levels")] public int LabelFontSize { get; set; }
+		[Range(0, 10)][Display(Name = "Daily opening gaps to show (NDOG)", Description = "Today's and earlier days' gaps from the 5 PM close to the 6 PM open, newest first (3 = today's and the two before). Sunday's gap is the NWOG. Needs those days on the chart.", Order = 4, GroupName = "6. Levels")] public int DayGapsToShow { get; set; }
+		[Display(Name = "Gap middle line (50%)", Description = "Dotted line halfway between a gap's top and bottom (gaps wider than 8 ticks).", Order = 5, GroupName = "6. Levels")] public bool ShowGapMid { get; set; }
+		[Range(8, 24)][Display(Name = "Label font size", Order = 6, GroupName = "6. Levels")] public int LabelFontSize { get; set; }
 
 		[Range(2, 50)][Display(Name = "Swing strength (bars each side)", Order = 1, GroupName = "7. Support / resistance and trendlines")] public int SwingStrength { get; set; }
 		[Range(0, 30)][Display(Name = "Max S/R levels", Order = 2, GroupName = "7. Support / resistance and trendlines")] public int SrMaxLevels { get; set; }
