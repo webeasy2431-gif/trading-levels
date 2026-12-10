@@ -186,6 +186,8 @@ namespace NinjaTrader.NinjaScript.Indicators
 				ZoneBrush = Brushes.SteelBlue;
 				RecapBackBrush = Brushes.Black;
 				GapBrush = Brushes.MediumPurple;
+				MhpBrush = Frozen(255, 167, 38);     // the trader's colours: MHP orange, HP teal
+				HpBrush = Frozen(112, 202, 188);
 
 				AddPlot(new Stroke(Brushes.HotPink, 2), PlotStyle.Line, "VWAP");
 				AddPlot(new Stroke(Brushes.SteelBlue, DashStyleHelper.Dot, 1), PlotStyle.Line, "Inner upper");
@@ -630,7 +632,7 @@ namespace NinjaTrader.NinjaScript.Indicators
 						pasteSkipped.Add(l.Label + " " + l.Price.ToString("0.##", CultureInfo.InvariantCulture));
 						continue;
 					}
-					Level("P" + (k++), l.Label, l.Price, PasteBrush, DashStyleHelper.Solid, start, null);
+					Level("P" + (k++), l.Label, l.Price, PasteBrushFor(l.Label), DashStyleHelper.Solid, start, null);
 					alertables.Add(l);
 				}
 			}
@@ -896,6 +898,23 @@ namespace NinjaTrader.NinjaScript.Indicators
 				string msg = string.Format("{0} near {1} {2}{3}", Instrument.MasterInstrument.Name, l.Label, Instrument.MasterInstrument.FormatPrice(l.Price), string.IsNullOrWhiteSpace(l.Note) ? "" : ": " + l.Note);
 				Alert("PSL_" + (l.Key ?? l.Label), Priority.Medium, msg, sound, 300, Brushes.Black, Brushes.Gold);
 			}
+		}
+
+		// Pasted MHP lines (MHP, Dyn MHP, Dynamic MHP) in orange and HP lines (HP, Dyn HP, Dynamic HP) in teal,
+		// as on the trader's chart. Other pasted levels (WHP, DD, ...) keep the pasted-levels colour.
+		private Brush PasteBrushFor(string label)
+		{
+			string[] words = label.ToUpperInvariant().Split(new[] { ' ', '-', '_', '.', '/' }, StringSplitOptions.RemoveEmptyEntries);
+			if (words.Contains("MHP") && MhpBrush != null) return MhpBrush;
+			if (words.Contains("HP") && HpBrush != null) return HpBrush;
+			return PasteBrush;
+		}
+
+		private static Brush Frozen(byte r, byte g, byte b)
+		{
+			System.Windows.Media.SolidColorBrush brush = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromArgb(255, r, g, b));
+			brush.Freeze();
+			return brush;
 		}
 
 		private List<Lvl> ParsePaste(string text)
@@ -1475,6 +1494,10 @@ namespace NinjaTrader.NinjaScript.Indicators
 		[Browsable(false)] public string RecapBackBrushSerialize { get { return Serialize.BrushToString(RecapBackBrush); } set { RecapBackBrush = Serialize.StringToBrush(value); } }
 		[XmlIgnore][Display(Name = "Opening gaps and 6 PM open", Order = 10, GroupName = "9. Colours")] public Brush GapBrush { get; set; }
 		[Browsable(false)] public string GapBrushSerialize { get { return Serialize.BrushToString(GapBrush); } set { GapBrush = Serialize.StringToBrush(value); } }
+		[XmlIgnore][Display(Name = "Pasted MHP (MHP, Dyn MHP)", Description = "Pasted levels named MHP, Dyn MHP or Dynamic MHP. Orange as on the trader's chart.", Order = 11, GroupName = "9. Colours")] public Brush MhpBrush { get; set; }
+		[Browsable(false)] public string MhpBrushSerialize { get { return Serialize.BrushToString(MhpBrush); } set { MhpBrush = Serialize.StringToBrush(value); } }
+		[XmlIgnore][Display(Name = "Pasted HP (HP, Dyn HP)", Description = "Pasted levels named HP, Dyn HP or Dynamic HP. Teal as on the trader's chart.", Order = 12, GroupName = "9. Colours")] public Brush HpBrush { get; set; }
+		[Browsable(false)] public string HpBrushSerialize { get { return Serialize.BrushToString(HpBrush); } set { HpBrush = Serialize.StringToBrush(value); } }
 
 		[Browsable(false)][XmlIgnore] public Series<double> VwapSeries { get { return Values[0]; } }
 		#endregion
