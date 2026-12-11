@@ -2,30 +2,30 @@
   "version": 1,
   "market": "MNQ",
   "priceSource": "Yahoo Finance MNQ=F daily bars (CME Micro E-mini Nasdaq-100 futures)",
-  "generatedAt": "2026-12-10T05:28:03-05:00",
+  "generatedAt": "2026-12-10T19:02:23-05:00",
   "session": {
-    "tradingDay": "2026-12-10",
-    "start": "2026-12-09T18:00:00-05:00",
-    "end": "2026-12-10T17:00:00-05:00"
+    "tradingDay": "2026-12-11",
+    "start": "2026-12-10T18:00:00-05:00",
+    "end": "2026-12-11T17:00:00-05:00"
   },
   "levels": [
     {
-      "price": 27049.5,
+      "price": 26012.5,
       "label": "PD High",
       "kind": "resistance",
-      "why": "Previous trading day's high (Wed 09 Dec)."
+      "why": "Previous trading day's high (Thu 10 Dec)."
     },
     {
-      "price": 26334.5,
+      "price": 25856.0,
       "label": "PD Low",
       "kind": "support",
-      "why": "Previous trading day's low (Wed 09 Dec)."
+      "why": "Previous trading day's low (Thu 10 Dec)."
     },
     {
-      "price": 26884.25,
+      "price": 25888.5,
       "label": "PD Close",
       "kind": "reference",
-      "why": "Previous trading day's settlement price, Yahoo's daily close (Wed 09 Dec). A chart's last trade at 5 PM can differ."
+      "why": "Previous trading day's settlement price, Yahoo's daily close (Thu 10 Dec). A chart's last trade at 5 PM can differ."
     },
     {
       "price": 27793.0,
@@ -46,7 +46,7 @@
       "why": "High of this week so far."
     },
     {
-      "price": 26334.5,
+      "price": 25856.0,
       "label": "Week Low",
       "kind": "support",
       "why": "Low of this week so far."
@@ -64,58 +64,18 @@
       "why": "Low of November 2026."
     }
   ],
-  "atr14": 945.23,
+  "atr14": 918.48,
   "riskInterval": {
     "product": "NQ / MNQ",
-    "manual": 290.5,
-    "manualDate": "2026-12-10",
-    "estimate": 288.25,
+    "manual": 292.5,
+    "manualDate": "2026-12-11",
+    "estimate": 285.25,
     "method": "price x stdev(20 daily log returns) x calibration factor",
-    "factor": 0.4256,
-    "calibratedOn": 6,
+    "factor": 0.4281,
+    "calibratedOn": 7,
     "note": "Estimate, not the trader's number. The manual value is the last one the trader showed."
   },
   "events": [
-    {
-      "time": "2026-12-10T08:30:00-05:00",
-      "timeNY": "Thu 8:30 AM",
-      "currency": "USD",
-      "title": "Core CPI m/m",
-      "impact": "High",
-      "forecast": "0.2%",
-      "previous": "0.3%",
-      "inSession": true
-    },
-    {
-      "time": "2026-12-10T08:30:00-05:00",
-      "timeNY": "Thu 8:30 AM",
-      "currency": "USD",
-      "title": "Core CPI y/y",
-      "impact": "High",
-      "forecast": "2.9%",
-      "previous": "2.6%",
-      "inSession": true
-    },
-    {
-      "time": "2026-12-10T08:30:00-05:00",
-      "timeNY": "Thu 8:30 AM",
-      "currency": "USD",
-      "title": "CPI m/m",
-      "impact": "High",
-      "forecast": "-0.1%",
-      "previous": "0.4%",
-      "inSession": true
-    },
-    {
-      "time": "2026-12-10T08:30:00-05:00",
-      "timeNY": "Thu 8:30 AM",
-      "currency": "USD",
-      "title": "CPI y/y",
-      "impact": "High",
-      "forecast": "3.7%",
-      "previous": "3.7%",
-      "inSession": true
-    },
     {
       "time": "2026-12-11T02:00:00-05:00",
       "timeNY": "Fri 2:00 AM",
@@ -124,7 +84,7 @@
       "impact": "High",
       "forecast": "0.1%",
       "previous": "0.2%",
-      "inSession": false
+      "inSession": true
     },
     {
       "time": "2026-12-11T14:00:00-05:00",
@@ -134,7 +94,7 @@
       "impact": "Medium",
       "forecast": null,
       "previous": null,
-      "inSession": false
+      "inSession": true
     }
   ],
   "recap": null,
