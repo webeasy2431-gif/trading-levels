@@ -1,6 +1,7 @@
 # NinjaTrader 8 indicators
 
-Five indicators, all drawing only (no order code: they never place, change or cancel orders).
+Five indicators, all drawing only (no order code: they never place, change or cancel orders),
+plus one add-on that does act on orders: **PropSim Lockout** (see the last section).
 
 - **PropSim Levels** (`PropSimLevels.cs`): session levels, VWAP with VARIS-style bands, S/R,
   trendlines, opening gaps (NWOG / NDOG), the daily file's levels, recap and news.
@@ -439,3 +440,73 @@ contracts. Free (NinjaTrader's own Cumulative Delta is part of its paid Order Fl
   time handled): the 6:00-6:05 PM candle starts the new session, the 4:55-5:00 PM one ends the
   old. Use intraday charts (minutes, seconds, ticks); on daily bars every bar would be its own
   session.
+
+# PropSim Lockout (NinjaTrader 8 add-on)
+
+`PropSimLockout.cs` is a daily loss lock. Unlike the indicators, **it acts on your orders**: when an
+account's loss for the trading day reaches your limit, it closes that account's positions, cancels
+its orders, and cancels any new order on that account for the next few hours. It never places an
+order that opens a position.
+
+## What it does
+
+- **The day's loss** = closed trades (worked out from the fills, minus commissions where NinjaTrader
+  reports them) plus the open position (NinjaTrader's Unrealized P&L for the account). The trading
+  day starts at 6 PM New York.
+- **At the limit (default $750):** a loss on closed trades locks at once. A loss that includes the
+  open position has to last 1.5 seconds first, so one bad tick can't trigger it.
+- **When it locks:** a pop-up says why and until when, NinjaTrader's Flatten closes the positions
+  and cancels the orders, and the account stays locked for **4 hours** (default).
+- **While locked:** any order placed on that account is cancelled as soon as NinjaTrader sees it,
+  and any position that slips through is closed again within about 3 seconds. Flatten's own
+  closing order is let through.
+- **After the lock ends:** trading is allowed again, and it locks again if the account loses another
+  **$375** (default) that trading day. A lock that runs past 6 PM ends as normal, and the new day
+  starts with the full limit.
+- **Restarts:** the lock is saved, so closing NinjaTrader or recompiling doesn't end it.
+- **Which accounts:** every account except Sim101 and Playback, unless you list them. Each account
+  is locked on its own loss.
+
+## Install
+
+1. Put `PropSimLockout.cs` in `Documents\NinjaTrader 8\bin\Custom\AddOns\` (the **AddOns** folder,
+   not Indicators).
+2. Press **F5** in the NinjaScript Editor, or restart NinjaTrader. It starts by itself; there's
+   nothing to add to a chart.
+3. Check the Output window (New > NinjaScript Output): it says *"PropSim Lockout: Started..."* and
+   lists each account it found, protected or not.
+
+## Settings
+
+The first time it runs it creates `Documents\NinjaTrader 8\PropSimLockout\settings.txt`:
+
+```
+DailyLossLimit=750
+LockHours=4
+LossAfterUnlock=375
+Accounts=
+```
+
+- Save the file and the change is picked up within a few seconds.
+- **Stricter changes apply at once** (a lower limit, a longer lock, a smaller loss after unlock,
+  more accounts). **Looser ones wait until the next 6 PM New York**, so they can't be used to get
+  out of a bad day.
+- `Accounts=` blank protects every account except Sim101 and Playback; or list them, separated by
+  commas.
+
+In the same folder: `log.txt` records every lock, unlock, cancelled order and fill it counted;
+`status.txt` shows each account's day P&L, where it locks, and NinjaTrader's own Realized figure
+next to it for comparison.
+
+## Limits
+
+It's a speed bump, not a wall:
+- A market order can fill before the cancel reaches the exchange. The position is then closed
+  within about 3 seconds, at whatever price the market gives.
+- It only sees what happens in NinjaTrader: orders placed in another platform aren't blocked, and
+  fills made while NinjaTrader was closed aren't counted.
+- Deleting the file and recompiling (or restarting NinjaTrader) stops it.
+- If NinjaTrader doesn't report commissions for your connection, they aren't counted, so the real
+  loss can be a little bigger than the one it uses.
+
+For a lock you can't undo, also ask your prop firm to set a daily loss limit on the account.
