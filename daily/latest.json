@@ -2,7 +2,7 @@
   "version": 1,
   "market": "MNQ",
   "priceSource": "Yahoo Finance MNQ=F daily bars (CME Micro E-mini Nasdaq-100 futures)",
-  "generatedAt": "2026-12-10T19:02:23-05:00",
+  "generatedAt": "2026-12-11T03:26:01-05:00",
   "session": {
     "tradingDay": "2026-12-11",
     "start": "2026-12-10T18:00:00-05:00",
@@ -10,19 +10,19 @@
   },
   "levels": [
     {
-      "price": 26012.5,
+      "price": 27071.5,
       "label": "PD High",
       "kind": "resistance",
       "why": "Previous trading day's high (Thu 10 Dec)."
     },
     {
-      "price": 25856.0,
+      "price": 25896.5,
       "label": "PD Low",
       "kind": "support",
       "why": "Previous trading day's low (Thu 10 Dec)."
     },
     {
-      "price": 25888.5,
+      "price": 26015.0,
       "label": "PD Close",
       "kind": "reference",
       "why": "Previous trading day's settlement price, Yahoo's daily close (Thu 10 Dec). A chart's last trade at 5 PM can differ."
@@ -46,7 +46,7 @@
       "why": "High of this week so far."
     },
     {
-      "price": 25856.0,
+      "price": 25896.5,
       "label": "Week Low",
       "kind": "support",
       "why": "Low of this week so far."
@@ -64,15 +64,15 @@
       "why": "Low of November 2026."
     }
   ],
-  "atr14": 918.48,
+  "atr14": 928.96,
   "riskInterval": {
     "product": "NQ / MNQ",
-    "manual": 292.5,
+    "manual": 290.75,
     "manualDate": "2026-12-11",
-    "estimate": 285.25,
+    "estimate": 285.5,
     "method": "price x stdev(20 daily log returns) x calibration factor",
-    "factor": 0.4281,
-    "calibratedOn": 7,
+    "factor": 0.4318,
+    "calibratedOn": 8,
     "note": "Estimate, not the trader's number. The manual value is the last one the trader showed."
   },
   "events": [
