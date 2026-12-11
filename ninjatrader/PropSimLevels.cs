@@ -145,10 +145,10 @@ namespace NinjaTrader.NinjaScript.Indicators
 				ShowFileLevels = true; ShowRecap = true; ShowNews = true; ShowPasteLevels = true;
 				EnableAlerts = true; ShowChartButtons = true; ShowGaps = true;
 
-				// 2. VARIS risk interval by product family (the trader's panel for trading day 10 Dec 2026)
-				RiNq = 290.5; RiEs = 70; RiGc = 31.1; RiCl = 1.08; RiSi = 0.495; RiVix = 4.25;
-				RiYm = 423; RiRty = 59.6; RiBtc = 1655; RiNg = 0.043; Ri6E = 0; Ri6B = 0; Ri6J = 0;
-				RiOther = 5; ForceOther = false;
+				// 2. VARIS risk interval by product family (the trader's panel for trading day 11 Dec 2026)
+				RiNq = 292.5; RiEs = 70.5; RiGc = 31.1; RiCl = 1.13; RiSi = 0.535; RiVix = 4.05;
+				RiYm = 420; RiRty = 61.7; RiBtc = 2260; RiNg = 0.041; Ri6E = 0; Ri6B = 0; Ri6J = 0;
+				RiOther = 5; ForceOther = false; MarginDivisor = 7.276;
 				VixSymbol = "VX 12-26";
 				VwapAnchor = PslVwapAnchor.SixPmNewYork;
 				ShowInnerBands = true; ShowDdBands = true; ShowThirdBands = true; ShowZoneShading = true; ShowBandLabels = true;
@@ -258,6 +258,8 @@ namespace NinjaTrader.NinjaScript.Indicators
 
 		#region Risk interval
 		private double pastedRi;   // "RI 291.75" in the paste box overrides the panel value for this chart
+		private double pastedMargin;   // "MARGIN 42557": CME's long maintenance margin in dollars, when no RI is pasted
+		private bool riFromMargin;     // pastedRi was worked out from pastedMargin
 
 		// The setting for this chart's market. `family` is its name in the settings, or null for "Other".
 		private double SettingRi(out string family)
@@ -304,7 +306,7 @@ namespace NinjaTrader.NinjaScript.Indicators
 		private string RiSourceText()
 		{
 			if (RiSource == PslRiSource.DailyFileEstimate && FileRi() > 0) return "daily file estimate";
-			if (PastedRiUsable()) return "pasted";
+			if (PastedRiUsable()) return riFromMargin ? MarginText() : "pasted";
 			string family; SettingRi(out family);
 			return (family ?? "Other instrument") + " setting";
 		}
@@ -333,11 +335,35 @@ namespace NinjaTrader.NinjaScript.Indicators
 		{
 			if (PasteLevels == lastPaste) return;
 			lastPaste = PasteLevels;
-			pastedRi = 0;
+			pastedRi = 0; pastedMargin = 0; riFromMargin = false;
 			if (string.IsNullOrWhiteSpace(PasteLevels)) return;
-			Match m = Regex.Match(PasteLevels, @"(?i)(?:^|[,;\n|])\s*RI\s*[:=]?\s*([0-9][0-9,]*\.?[0-9]*)");
+			pastedRi = PastedNumber(@"RI");
+			pastedMargin = PastedNumber(@"MARGIN");
+			// No RI pasted: work it out from CME's long maintenance margin the way the trader's numbers come out
+			// (margin / dollars per point / 7.276, rounded to the tick). A pasted RI always wins.
+			if (pastedRi <= 0 && pastedMargin > 0 && MarginDivisor > 0)
+			{
+				double pv = Instrument.MasterInstrument.PointValue;
+				if (pv > 0)
+				{
+					pastedRi = Instrument.MasterInstrument.RoundToTickSize(pastedMargin / pv / MarginDivisor);
+					riFromMargin = pastedRi > 0;
+				}
+			}
+		}
+
+		// The number after a label in the paste box ("RI 292.5", "MARGIN 42,557", "MARGIN: $42557"), or 0.
+		private double PastedNumber(string label)
+		{
+			Match m = Regex.Match(PasteLevels, @"(?i)(?:^|[,;\n|])\s*" + label + @"\s*[:=]?\s*\$?\s*([0-9][0-9,]*\.?[0-9]*)");
 			double v;
-			if (m.Success && double.TryParse(m.Groups[1].Value.Replace(",", ""), NumberStyles.Float, CultureInfo.InvariantCulture, out v) && v > 0) pastedRi = v;
+			return m.Success && double.TryParse(m.Groups[1].Value.Replace(",", ""), NumberStyles.Float, CultureInfo.InvariantCulture, out v) && v > 0 ? v : 0;
+		}
+
+		private string MarginText()
+		{
+			return string.Format(CultureInfo.InvariantCulture, "pasted margin ${0:#,0} / ${1:0.##} a point / {2}",
+				pastedMargin, Instrument.MasterInstrument.PointValue, MarginDivisor);
 		}
 
 		protected override void OnBarUpdate()
@@ -830,8 +856,11 @@ namespace NinjaTrader.NinjaScript.Indicators
 				if (pastedRi > 0 && !PastedRiUsable())
 				{
 					string fam; double set = SettingRi(out fam);
-					sb.AppendLine(Wrap(string.Format(CultureInfo.InvariantCulture,
-						"Pasted RI {0} not used: it is far from this chart's {1} setting of {2}, so it looks like another market's. Delete it from this chart's paste box.", pastedRi, fam, set), 70));
+					sb.AppendLine(Wrap(riFromMargin
+						? string.Format(CultureInfo.InvariantCulture,
+							"Pasted margin {0:#,0} not used: it gives an RI of {1}, far from this chart's {2} setting of {3}, so it looks like another market's margin. Delete it from this chart's paste box.", pastedMargin, pastedRi, fam, set)
+						: string.Format(CultureInfo.InvariantCulture,
+							"Pasted RI {0} not used: it is far from this chart's {1} setting of {2}, so it looks like another market's. Delete it from this chart's paste box.", pastedRi, fam, set), 70));
 				}
 			}
 			if (pasteSkipped.Count > 0)
@@ -933,7 +962,7 @@ namespace NinjaTrader.NinjaScript.Indicators
 					continue;
 				}
 				string label = parts.Length > 1 ? string.Join(" ", parts.Take(parts.Length - 1)) : "Level";
-				if (label.Equals("RI", StringComparison.OrdinalIgnoreCase)) continue;     // the risk interval, not a level
+				if (label.Equals("RI", StringComparison.OrdinalIgnoreCase) || label.Equals("MARGIN", StringComparison.OrdinalIgnoreCase)) continue;     // risk interval / CME margin, not levels
 				list.Add(new Lvl { Key = "P_" + label, Label = label, Price = price });
 			}
 			return list;
@@ -1440,6 +1469,7 @@ namespace NinjaTrader.NinjaScript.Indicators
 		[Display(Name = "6J / MJY (Yen)", Order = 13, GroupName = "2. VARIS - Risk interval by product family")] public double Ri6J { get; set; }
 		[Display(Name = "Other instrument - risk interval (points)", Order = 14, GroupName = "2. VARIS - Risk interval by product family")] public double RiOther { get; set; }
 		[Display(Name = "Force use of 'Other' RI regardless of detected symbol", Order = 15, GroupName = "2. VARIS - Risk interval by product family")] public bool ForceOther { get; set; }
+		[Range(1, 100)][Display(Name = "Margin divisor (for a pasted MARGIN)", Description = "A pasted 'MARGIN 42557' (CME's maintenance margin, long, for the contract month the trader uses) sets this chart's RI to margin / dollars per point / this number, rounded to the tick. 7.276 reproduces the trader's NQ, ES, gold and crude numbers for 10 Dec and his NQ number for 11 Dec. A pasted RI wins over a pasted margin.", Order = 16, GroupName = "2. VARIS - Risk interval by product family")] public double MarginDivisor { get; set; }
 
 		[Display(Name = "VIX futures symbol (front month)", Description = "Stored only; not used in any calculation yet.", Order = 1, GroupName = "3. VARIS - Volatility reference")] public string VixSymbol { get; set; }
 		[Display(Name = "VWAP anchor", Order = 1, GroupName = "4. VARIS - Session anchor")] public PslVwapAnchor VwapAnchor { get; set; }
@@ -1454,7 +1484,7 @@ namespace NinjaTrader.NinjaScript.Indicators
 		[Display(Name = "DD bands centre", Description = "Previous close = flat lines at the previous session's last price (5 PM New York) plus and minus the RI, the way the trader's published DD lines are drawn. Vwap = the lines follow VWAP plus and minus the RI (the old way). The shaded zone and the other bands always follow VWAP.", Order = 8, GroupName = "5. VARIS - Band visibility")] public PslDdCentre DdCentre { get; set; }
 
 		[Display(Name = "New York opening range start", Order = 1, GroupName = "6. Levels")] public PslNyOpen NyOpenTime { get; set; }
-		[Display(Name = "Paste levels", Description = "e.g. RI 291.75, MHP 26684.28, WHP 26807.91 (label then price; separate with commas, semicolons or new lines). 'RI' sets the VARIS risk interval for this chart instead of drawing a line.", Order = 2, GroupName = "6. Levels")] public string PasteLevels { get; set; }
+		[Display(Name = "Paste levels", Description = "e.g. RI 291.75, MHP 26684.28, WHP 26807.91 (label then price; separate with commas, semicolons or new lines). 'RI' sets the VARIS risk interval for this chart instead of drawing a line. 'MARGIN 42557' (CME's long maintenance margin) sets the RI from the margin when no RI is pasted.", Order = 2, GroupName = "6. Levels")] public string PasteLevels { get; set; }
 		[Range(0, 8)][Display(Name = "Weekly opening gaps to show (NWOG)", Description = "This week's and earlier weeks'. Needs that many weeks of data on the chart.", Order = 3, GroupName = "6. Levels")] public int WeekGapsToShow { get; set; }
 		[Range(0, 10)][Display(Name = "Daily opening gaps to show (NDOG)", Description = "Today's and earlier days' gaps from the 5 PM close to the 6 PM open, newest first (3 = today's and the two before). Sunday's gap is the NWOG. Needs those days on the chart.", Order = 4, GroupName = "6. Levels")] public int DayGapsToShow { get; set; }
 		[Display(Name = "Gap middle line (50%)", Description = "Dotted line halfway between a gap's top and bottom (gaps wider than 8 ticks).", Order = 5, GroupName = "6. Levels")] public bool ShowGapMid { get; set; }

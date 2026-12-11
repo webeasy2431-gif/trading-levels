@@ -20,7 +20,7 @@ Jump to: [PropSim Footprint](#propsim-footprint) · [PropSim Velocity](#propsim-
 Draws on your MNQ chart:
 
 - **Session levels:** previous day high / low / close, Asian range (6 PM New York to 07:00 London, "forming" until then), London open (08:00 London), optional London session range, New York opening range (9:30 to 10:00 New York for index futures, 8:20 to 8:50 for others).
-- **Session VWAP with VARIS-style bands:** bands at 1/3, 1/2 and 2/3 of the risk interval from VWAP, with the zone between 1/2 and 1 risk interval from VWAP shaded. The settings mirror the trader's VARIS V3.0 panel (same groups; the starting values are his panel's for trading day 10 Dec: NQ / MNQ 290.5, ES / MES 70, GC / MGC 31.1, CL 1.08, SI 0.495, VIX 4.25, YM 423, RTY 59.6, BTC 1655, NG 0.043). It works on any market, gold included; only the daily file's levels and recap are Nasdaq-only.
+- **Session VWAP with VARIS-style bands:** bands at 1/3, 1/2 and 2/3 of the risk interval from VWAP, with the zone between 1/2 and 1 risk interval from VWAP shaded. The settings mirror the trader's VARIS V3.0 panel (same groups; the starting values are his panel's for trading day 11 Dec: NQ / MNQ 292.5, ES / MES 70.5, GC / MGC 31.1, CL 1.13, SI 0.535, VIX 4.05, YM 420, RTY 61.7, BTC 2260, NG 0.041). It works on any market, gold included; only the daily file's levels and recap are Nasdaq-only.
   VWAP and the bands also follow the candle that is still forming: the last short piece (slightly faded) moves with each trade. Candles that have closed keep the values they had when they closed.
 - **DD bands:** two flat lines all session at the **previous session's last price** (the last trade on your chart before the 5 PM New York close) **plus and minus the risk interval**. That is how the trader's published DD lines are drawn: for 7 Dec they were 26,925.00 +/- 295.22 = 27,220.22 / 26,629.78, and 26,925.00 is inside NQ's last minute on Friday (26,918.75 to 26,937.75); for 24 Nov his lower line was 26,572.50 = NQ's last price before the 5 PM close on 23 Nov (26,845.00, not that day's settlement of 26,808.00) - 272.50. For 8 Dec the rule was used the night before to predict 26,503.50 (NQ's last price before Monday's 5 PM close; settlement was 26,490.75) +/- 292.5 = 26,796.00 / 26,211.00, and his published lines were exactly that. On gold the same day his lines were 3,834.70 / 3,776.50 = 3,805.60 +/- 29.1, one tick under the 3,805.70 that GC and MGC closed their last minute at on Yahoo's data. The info box shows the numbers ("DD Band: upper / lower = previous close +/- RI"). On an MNQ chart the centre is MNQ's last price, which is usually within a point of NQ's but was 3.5 points lower on Friday 4 Dec (26,921.50) after a fast last minute; for his exact lines put the indicator on an NQ chart or paste his numbers (`DD 27220.22, DD 26629.78`). The lines need the previous session on the chart. To go back to the old VWAP +/- RI lines: settings -> **5. VARIS - Band visibility -> DD bands centre -> Vwap**.
 - **Support / resistance** from swing highs and lows (merged when close together, labelled with how many times price turned there), and **trendlines** through the last two higher lows / lower highs (removed once broken).
@@ -95,8 +95,17 @@ chart, light label colours are darkened automatically.
   - A pasted price under half or over double the chart's price isn't drawn. The info box lists
     it instead.
 
-  The info box always shows the RI in use and where it comes from (setting, pasted or daily
-  file).
+  The info box always shows the RI in use and where it comes from (setting, pasted, pasted
+  margin or daily file).
+- **Paste levels -> `MARGIN 42557`:** instead of an RI you can paste CME's maintenance margin
+  (the **long** column on cmegroup.com's Margins tab, for the contract month the trader uses).
+  The RI becomes margin / the chart's dollars per point / 7.276, rounded to the tick: on NQ
+  $42,557 / $20 / 7.276 = 292.5, on MNQ $4,256 / $2 / 7.276 = 292.5. That rule reproduced the
+  trader's NQ, ES, gold and crude numbers for 10 Dec and his NQ number for 11 Dec (from the March
+  margin, after the roll). It did not fit his Dow or Russell numbers, so use his panel for those.
+  Paste the margin of the chart's own product (MNQ's on an MNQ chart, NQ's on an NQ chart); one
+  that gives an RI far from the chart's setting isn't used and the info box says why. A pasted
+  `RI` wins over a pasted margin. The divisor is a setting under *2. VARIS* (Margin divisor).
 - **6. Levels -> Weekly opening gaps to show:** how many NWOGs (2 = this week's and last week's;
   0 = none). **Daily opening gaps to show:** how many NDOGs, newest first (3 = today's and the
   two days before; Sunday's gap is the NWOG and isn't counted; 1 = today's only; 0 = none).
