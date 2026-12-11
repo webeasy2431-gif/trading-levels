@@ -37,7 +37,10 @@ namespace NinjaTrader.NinjaScript.DrawingTools
 		private const double DragPixels = 4;
 
 		private ChartAnchor editingAnchor;
-		private readonly ChartAnchor lastMouseAnchor = new ChartAnchor();
+		// Where the box and the mouse were when a move started. Each mouse move places the box at
+		// that start position plus how far the mouse has gone since, so the result never depends on
+		// how many mouse events arrive in between.
+		private double dragMouseX, dragMousePrice, dragStartX, dragEndX, dragStartPrice, dragEndPrice;
 		private SharpDX.Direct2D1.StrokeStyle midStyle;
 		private DashStyleHelper midStyleFor = DashStyleHelper.Solid;
 		private bool midStyleMade;
@@ -222,7 +225,12 @@ namespace NinjaTrader.NinjaScript.DrawingTools
 					}
 					else if (corner == 0 && Inside(chartControl, chartPanel, chartScale, point) && !IsLocked)
 					{
-						dataPoint.CopyDataValues(lastMouseAnchor);
+						dragMouseX = point.X;
+						dragMousePrice = dataPoint.Price;
+						dragStartX = StartAnchor.GetPoint(chartControl, chartPanel, chartScale).X;
+						dragEndX = EndAnchor.GetPoint(chartControl, chartPanel, chartScale).X;
+						dragStartPrice = StartAnchor.Price;
+						dragEndPrice = EndAnchor.Price;
 						DrawingState = DrawingState.Moving;
 					}
 					else if (corner == 0 && !Inside(chartControl, chartPanel, chartScale, point))
@@ -244,9 +252,12 @@ namespace NinjaTrader.NinjaScript.DrawingTools
 				dataPoint.CopyDataValues(editingAnchor);
 			else if (DrawingState == DrawingState.Moving)
 			{
-				foreach (ChartAnchor anchor in Anchors)
-					anchor.MoveAnchor(lastMouseAnchor, dataPoint, chartControl, chartPanel, chartScale, this);
-				dataPoint.CopyDataValues(lastMouseAnchor);
+				double dx = dataPoint.GetPoint(chartControl, chartPanel, chartScale).X - dragMouseX;
+				double dp = dataPoint.Price - dragMousePrice;
+				StartAnchor.UpdateXFromPoint(new System.Windows.Point(dragStartX + dx, 0), chartControl, chartScale);
+				EndAnchor.UpdateXFromPoint(new System.Windows.Point(dragEndX + dx, 0), chartControl, chartScale);
+				StartAnchor.Price = dragStartPrice + dp;
+				EndAnchor.Price = dragEndPrice + dp;
 			}
 		}
 
