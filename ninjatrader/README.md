@@ -29,11 +29,19 @@ Draws on your MNQ chart:
 - **Daily file** (`daily/latest.json` in this repo, refreshed every 10 minutes): weekly / monthly levels, news times shaded on the chart, and the **recap box** with the day's research, next releases with a countdown and why the key levels matter. The box shows when the file was made (New York time) and warns if the file's previous-day high / low and your chart's differ by more than 8 ticks. The file's prices are NQ / MNQ, so its levels are only drawn on NQ and MNQ charts.
 - **Pasted levels:** type levels from the stream, e.g. `HP 26807.91, MHP 26684.28`. Coloured as on the trader's chart: **MHP** lines (MHP, Dyn MHP, Dynamic MHP) orange and **HP** lines (HP, Dyn HP, Dynamic HP) teal. Other pasted levels (WHP, DD, ...) are orchid. All three colours can be changed under *9. Colours*.
 - **Alerts** with a sound when price comes within 8 ticks of a level (with its reason, if it has one).
+- **Levels broken warning** (Broken warning in the PropSim list): once price is **half an RI past a DD band**
+  (145 points at RI 290), a **red banner** across the top of the chart, the broken DD line drawn **thick and red**
+  from where price went through it (its label reads "DD Band BROKEN"), and the same warning, with more detail, at
+  the top of the info box. Example banner: *"▼ LEVELS BROKEN: 1.25 RI (363.25 pts) below the lower DD Band
+  26647.00. Once 1 RI past, NQ came back to the band the same session 29% of the time."* It includes the candle
+  that is still forming. It ends when price trades back to the band, or at the 6 PM reset. Alerts (sound and
+  NinjaTrader's Alerts window): when the warning starts, and again at 1 RI and 2 RI past the band.
+  See *How often a broken DD band comes back* below for where the percentages come from.
 - Optional: daily pivots, session fib.
 
 Every feature can be switched on and off: checkboxes in the indicator settings, or the
 **PropSim ▾** button the indicator adds to the chart toolbar. Click it for a tick list (Levels,
-VARIS, S/R, Trend, Fib, Gaps, File, Recap, News, Paste); click a line to switch that part on or
+VARIS, S/R, Trend, Fib, Gaps, File, Recap, News, Paste, Broken warning); click a line to switch that part on or
 off. The list stays open, so you can change several, then click on the chart to close it. It always
 stays on the toolbar: if a narrow chart runs out of room, NinjaTrader's own icons move under the
 small arrow at the toolbar's right end instead. The indicator
@@ -114,8 +122,36 @@ chart, light label colours are darkened automatically.
 - **8. Daily file:** the URL of the daily file (already set), how often to refresh, news
   shading width, alert distance and sound (a file in NinjaTrader's `sounds` folder), and how
   far apart (ticks) the file and the chart may be before the box warns (8).
+- **10. Levels broken warning:** on / off, how far past a DD band before it warns (0.5 RI; from
+  0.25 to 2), the alert (on) and the warning colour (red). The warning needs flat DD bands
+  (*DD bands centre: Previous close*, the default); with DD lines that follow VWAP it is off.
 - To save your settings as the default, use **Template -> Save** at the bottom of the
   indicator dialog.
+
+## How often a broken DD band comes back
+
+Our study on 1-minute futures data, January 2022 to December 2026 (NQ: 1,193 sessions; ES / MES: 1,258
+sessions). For each session, the first touch of each DD band (previous session's 5 PM close +/- RI), then
+how far price went past the band, and whether it traded back to the band before 5 PM. The trader's exact RI
+only goes back to November 2026, so the RI is 1.1% of price for NQ and 1.0% for ES (his ratios in December
+2026: 290.75 at about 26,400, and 70 at about 7,000).
+
+| Price got this far past the band | NQ: times | NQ: came back the same session | ES: times | ES: came back |
+|---|---|---|---|---|
+| 0.25 RI | 640 | 70% | 452 | 64% |
+| 0.5 RI | 475 | 49% | 313 | 44% |
+| 0.75 RI | 352 | 36% | 223 | 33% |
+| 1 RI | 261 | 29% | 145 | 23% |
+| 1.5 RI | 141 | 19% | 78 | 13% |
+| 2 RI | 83 | 14% | 51 | 10% |
+
+The banner and alerts use the NQ column on NQ / MNQ charts and the ES column on ES / MES charts. On other
+markets the warning shows without a percentage (no study for them). "Came back" means price traded at
+the band again; it says nothing about how much further it went first. On 9 Dec 2026 (lower band 26,638.00
+at RI 290) price went through the band at 8:28 PM, was half an RI past at 8:41 PM and 1 RI past at 8:47 PM,
+and came back to the band at 9:54 PM. Price went back through the band a minute later, and the warning
+would have started three more times (3:48 AM, 9:18 AM and 10:24 AM on 10 Dec). The last break, from 10:10 AM,
+went 2.6 RI past (756.50 points) and didn't come back that session.
 
 ## Notes
 

@@ -120,6 +120,22 @@ namespace NinjaTrader.NinjaScript.Indicators
 		private System.Windows.Media.Color dxMadeFor;
 		private bool renderErrorShown;
 
+		// Levels broken: price far past a flat DD band (previous 5 PM close +/- RI). Index 0 = upper band, 1 = lower band.
+		// Far: furthest past the band since the session started, or since price last came back to the band after a warning.
+		private readonly double[] brkFar = new double[2];
+		private readonly int[] brkCrossBar = new int[] { -1, -1 };   // first bar of this move past the band
+		private readonly int[] brkWarnBar = new int[] { -1, -1 };    // bar the warning started; -1 = no warning
+		private readonly int[] brkAlerted = new int[2];              // alert steps already given for this break (one bit each)
+		// What OnRender needs, copied after each closed bar (OnRender runs on another thread).
+		private class BreakSnap
+		{
+			public int Bar; public double Ri; public DateTime SessionEnd;
+			public double[] Band = new double[2], Far = new double[2];
+			public int[] CrossBar = new int[2], WarnBar = new int[2];
+			public DateTime[] CrossTime = new DateTime[2];
+		}
+		private volatile BreakSnap breakSnap;
+
 		private NinjaTrader.Gui.Chart.Chart chartWindow;
 		private System.Windows.Controls.Button menuButton;   // "PropSim" toolbar button with the show / hide list
 		#endregion
@@ -189,6 +205,10 @@ namespace NinjaTrader.NinjaScript.Indicators
 				GapBrush = Brushes.MediumPurple;
 				MhpBrush = Frozen(255, 167, 38);     // the trader's colours: MHP orange, HP teal
 				HpBrush = Frozen(112, 202, 188);
+
+				// Levels broken warning
+				WarnLevelsBroken = true; WarnAtRi = 0.5; BrokenAlert = true;
+				BrokenBrush = Frozen(220, 38, 38);
 
 				AddPlot(new Stroke(Brushes.HotPink, 2), PlotStyle.Line, "VWAP");
 				AddPlot(new Stroke(Brushes.SteelBlue, DashStyleHelper.Dot, 1), PlotStyle.Line, "Inner upper");
@@ -398,6 +418,7 @@ namespace NinjaTrader.NinjaScript.Indicators
 			if (Time[0] >= orEndT && orAny) orDone = true;
 
 			UpdateVwap();
+			UpdateBreak();
 			UpdateSwings();
 
 			lastNy = ny;
@@ -461,7 +482,156 @@ namespace NinjaTrader.NinjaScript.Indicators
 			}
 			asiaAny = asiaDone = false; londonOpenSet = false; lonRangeAny = false; orAny = orDone = false;
 			vwapActive = false; cumPV = 0; cumV = 0;
+			for (int i = 0; i < 2; i++) { brkFar[i] = 0; brkCrossBar[i] = -1; brkWarnBar[i] = -1; brkAlerted[i] = 0; }
+			breakSnap = null;
 		}
+
+		#region Levels broken
+		// How often price came back to a DD band the same session once it had been this far past it. Our study on
+		// 1-minute data, January 2022 to December 2026: each session's first touch of each band (previous 5 PM close
+		// +/- RI, with RI = 1.1% of price for NQ and 1.0% for ES, the trader's ratios in December 2026), then how far
+		// price went past the band and whether it traded back to the band before 5 PM. NQ: 1,193 sessions, 848 touches;
+		// ES: 1,258 sessions, 615 touches.
+		private static readonly double[] BrkSteps = { 0.25, 0.5, 0.75, 1.0, 1.5, 2.0 };
+		private static readonly int[] BrkNqPct = { 70, 49, 36, 29, 19, 14 }, BrkNqN = { 640, 475, 352, 261, 141, 83 };
+		private static readonly int[] BrkEsPct = { 64, 44, 33, 23, 13, 10 }, BrkEsN = { 452, 313, 223, 145, 78, 51 };
+
+		// The study that fits this chart: "NQ" (NQ / MNQ), "ES" (ES / MES), or null (no study for this market).
+		private string BrkMarket(out int[] pct, out int[] n)
+		{
+			string r = Instrument.MasterInstrument.Name.ToUpperInvariant();
+			if (r == "NQ" || r == "MNQ") { pct = BrkNqPct; n = BrkNqN; return "NQ"; }
+			if (r == "ES" || r == "MES") { pct = BrkEsPct; n = BrkEsN; return "ES"; }
+			pct = null; n = null; return null;
+		}
+
+		// The largest study step price has reached (0.5 for 0.62 RI past the band), or -1 below the first step.
+		private static int BrkStep(double farRi)
+		{
+			int k = -1;
+			for (int i = 0; i < BrkSteps.Length; i++) if (farRi >= BrkSteps[i] - 1e-9) k = i;
+			return k;
+		}
+
+		// After each closed bar: how far past each DD band price has gone, when a warning starts and when it ends.
+		// Kept up to date even while the warning is switched off, so switching it on shows the session so far.
+		private void UpdateBreak()
+		{
+			double ri = RiInUse();
+			if (DdCentre != PslDdCentre.PreviousClose || !ddCentreValid || ri <= 0 || sessionStartBar < 0)
+			{
+				breakSnap = null;
+				return;
+			}
+			BreakSnap snap = new BreakSnap { Bar = CurrentBar, Ri = ri, SessionEnd = sessionEndT };
+			for (int s = 0; s < 2; s++)
+			{
+				int dir = s == 0 ? 1 : -1;
+				double band = ddCentre + dir * ri;
+				double past = dir > 0 ? High[0] - band : band - Low[0];      // > 0: this bar traded past the band
+				bool touched = (dir > 0 ? Low[0] - band : band - High[0]) <= 0;    // this bar traded at or inside the band
+				if (brkWarnBar[s] >= 0 && CurrentBar > brkWarnBar[s] && touched)
+				{
+					// Back at the band: the warning ends. Another one (and its alerts) needs a new move this far past it.
+					brkFar[s] = 0; brkCrossBar[s] = -1; brkWarnBar[s] = -1; brkAlerted[s] = 0;
+				}
+				else
+				{
+					if (past > 0)
+					{
+						if (brkCrossBar[s] < 0) brkCrossBar[s] = CurrentBar;
+						brkFar[s] = Math.Max(brkFar[s], past);
+					}
+					if (brkWarnBar[s] < 0 && brkFar[s] / ri >= WarnAtRi - 1e-9) brkWarnBar[s] = CurrentBar;
+					if (brkWarnBar[s] >= 0) BreakAlerts(s, band, brkFar[s], ri);
+				}
+				snap.Band[s] = band; snap.Far[s] = brkFar[s]; snap.CrossBar[s] = brkCrossBar[s]; snap.WarnBar[s] = brkWarnBar[s];
+				snap.CrossTime[s] = brkCrossBar[s] >= 0 ? Time[CurrentBar - brkCrossBar[s]] : DateTime.MinValue;
+			}
+			breakSnap = snap;
+		}
+
+		// One alert when the warning starts, and one more each time price gets 1 RI and 2 RI past the band; each once per
+		// break (a new break after price came back to the band alerts again). Steps passed while the chart was loading
+		// history are marked as given without an alert.
+		private void BreakAlerts(int s, double band, double far, double ri)
+		{
+			double[] at = { WarnAtRi, 1.0, 2.0 };
+			int top = -1;
+			for (int k = 0; k < at.Length; k++) if (far / ri >= at[k] - 1e-9 && (k == 0 || at[k] > WarnAtRi + 1e-9)) top = k;
+			if (top < 0) return;
+			int mask = (1 << (top + 1)) - 1;
+			if ((brkAlerted[s] & (1 << top)) != 0) return;
+			brkAlerted[s] |= mask;
+			if (State != State.Realtime || !BrokenAlert || !WarnLevelsBroken) return;
+			BreakSnap one = new BreakSnap { Ri = ri };
+			one.Band[s] = band;
+			string msg = Instrument.MasterInstrument.Name + ": " + BreakHeadline(one, s, far) + BreakStatSentence(far / ri, s);
+			string sound = Path.Combine(Core.Globals.InstallDir, "sounds", AlertSound ?? "Alert2.wav");
+			Alert("PSL_BRK" + s + "_" + top, Priority.High, msg, sound, 60, BrokenBrush, Brushes.White);
+		}
+
+		// "LEVELS BROKEN: 0.62 RI (180.25 pts) below the lower DD Band 25,911.00."
+		private string BreakHeadline(BreakSnap b, int s, double far)
+		{
+			double pts = Instrument.MasterInstrument.RoundToTickSize(far);
+			return string.Format(CultureInfo.InvariantCulture, "LEVELS BROKEN: {0:0.00} RI ({1} pts) {2} the {3} DD Band {4}.",
+				far / b.Ri, Instrument.MasterInstrument.FormatPrice(pts), s == 0 ? "above" : "below", s == 0 ? "upper" : "lower",
+				Instrument.MasterInstrument.FormatPrice(b.Band[s]));
+		}
+
+		// " Once 0.5 RI past, NQ came back to the band the same session 49% of the time." (empty with no study)
+		private string BreakStatSentence(double farRi, int s)
+		{
+			int[] pct, n;
+			string m = BrkMarket(out pct, out n);
+			int k = BrkStep(farRi);
+			if (m == null || k < 0) return "";
+			return string.Format(CultureInfo.InvariantCulture, " Once {0} RI past, {1} came back to the band the same session {2}% of the time.",
+				BrkSteps[k].ToString("0.##", CultureInfo.InvariantCulture), m, pct[k]);
+		}
+
+		// The info box line: where, since when, and the study's numbers for this step and the next one.
+		private string BreakInfoLine(BreakSnap b, int s)
+		{
+			double far = b.Far[s], farRi = far / b.Ri;
+			StringBuilder sb = new StringBuilder(BreakHeadline(b, s, far).Replace("LEVELS BROKEN: ", "LEVELS BROKEN: furthest "));
+			if (b.CrossTime[s] != DateTime.MinValue)
+				sb.Append(" Past the band since " + ToZone(b.CrossTime[s], nyTz).ToString("h:mm tt", CultureInfo.InvariantCulture) + " New York.");
+			int[] pct, n;
+			string m = BrkMarket(out pct, out n);
+			int k = BrkStep(farRi);
+			if (m != null && k >= 0)
+			{
+				sb.AppendFormat(CultureInfo.InvariantCulture, " {0} 2022-26: once {1} RI past a DD band ({2} times), back to the band the same session {3}%",
+					m, BrkSteps[k].ToString("0.##", CultureInfo.InvariantCulture), n[k], pct[k]);
+				if (k + 1 < BrkSteps.Length)
+					sb.AppendFormat(CultureInfo.InvariantCulture, "; once {0} RI past ({1}), {2}%", BrkSteps[k + 1].ToString("0.##", CultureInfo.InvariantCulture), n[k + 1], pct[k + 1]);
+				sb.Append('.');
+			}
+			else if (m == null) sb.Append(" (No study for this market; the NQ and ES numbers are in the README.)");
+			sb.Append(" Ends when price trades back to the band.");
+			return sb.ToString();
+		}
+
+		// The side to warn about now, including the candle that is still forming: -1 = none. `far` = furthest past it.
+		private int BreakNow(BreakSnap b, out double far)
+		{
+			far = 0;
+			if (b == null || !WarnLevelsBroken) return -1;
+			int f = Bars.Count - 1;
+			bool forming = State == State.Realtime && f == b.Bar + 1 && Bars.GetTime(f) <= b.SessionEnd;
+			int side = -1; double best = 0;
+			for (int s = 0; s < 2; s++)
+			{
+				double x = b.Far[s];
+				if (forming) x = Math.Max(x, s == 0 ? Bars.GetHigh(f) - b.Band[s] : b.Band[s] - Bars.GetLow(f));
+				bool on = b.WarnBar[s] >= 0 || x / b.Ri >= WarnAtRi - 1e-9;
+				if (on && x / b.Ri > best) { best = x / b.Ri; side = s; far = x; }
+			}
+			return side;
+		}
+		#endregion
 
 		private void UpdateVwap()
 		{
@@ -618,8 +788,10 @@ namespace NinjaTrader.NinjaScript.Indicators
 			{
 				if (ShowBandLabels && ShowDdBands)
 				{
-					AddMovingLabel(new LabelSlot { Labels = "DD Band", Price = Values[3][0], Brush = origPlotBrushes != null ? origPlotBrushes[3] : Plots[3].Brush, StartBar = vwapStartBar, Plot = 3 });
-					AddMovingLabel(new LabelSlot { Labels = "DD Band", Price = Values[4][0], Brush = origPlotBrushes != null ? origPlotBrushes[4] : Plots[4].Brush, StartBar = vwapStartBar, Plot = 4 });
+					BreakSnap bs = WarnLevelsBroken ? breakSnap : null;
+					bool upBroken = bs != null && bs.WarnBar[0] >= 0, dnBroken = bs != null && bs.WarnBar[1] >= 0;
+					AddMovingLabel(new LabelSlot { Labels = upBroken ? "DD Band BROKEN" : "DD Band", Price = Values[3][0], Brush = upBroken ? BrokenBrush : origPlotBrushes != null ? origPlotBrushes[3] : Plots[3].Brush, StartBar = vwapStartBar, Plot = 3 });
+					AddMovingLabel(new LabelSlot { Labels = dnBroken ? "DD Band BROKEN" : "DD Band", Price = Values[4][0], Brush = dnBroken ? BrokenBrush : origPlotBrushes != null ? origPlotBrushes[4] : Plots[4].Brush, StartBar = vwapStartBar, Plot = 4 });
 				}
 				if (ShowDdBands)
 				{
@@ -875,6 +1047,10 @@ namespace NinjaTrader.NinjaScript.Indicators
 				else if (ri > 0)
 					sb.AppendLine(string.Format(CultureInfo.InvariantCulture, "DD Band: {0:0.00} / {1:0.00} = previous close {2:0.00} +/- RI {3}", ddCentre + ri, ddCentre - ri, ddCentre, ri));
 			}
+			BreakSnap bk = WarnLevelsBroken ? breakSnap : null;
+			if (bk != null)
+				for (int s = 0; s < 2; s++)
+					if (bk.WarnBar[s] >= 0) sb.Insert(0, Wrap(BreakInfoLine(bk, s), 70) + Environment.NewLine);
 			recapText = sb.ToString().TrimEnd();
 		}
 
@@ -1161,7 +1337,9 @@ namespace NinjaTrader.NinjaScript.Indicators
 				double[] live = LiveValues(out forming);
 				if (live != null) DrawLiveSegments(chartControl, chartScale, live, forming);
 				DrawLabelColumn(chartControl, chartScale, live);
-				DrawRecapBox(chartControl);
+				float top = ContentTop(chartControl);
+				top = DrawBreak(chartControl, chartScale, top);
+				DrawRecapBox(chartControl, top);
 			}
 			catch (Exception e)
 			{
@@ -1169,12 +1347,9 @@ namespace NinjaTrader.NinjaScript.Indicators
 			}
 		}
 
-		// The recap / news box, top left, starting just below the line where NinjaTrader prints the
-		// indicator names, so the two never overlap. The text wraps to the chart's width.
-		private void DrawRecapBox(ChartControl cc)
+		// Just below the line where NinjaTrader prints the indicator names, so nothing is drawn over them.
+		private float ContentTop(ChartControl cc)
 		{
-			string text = recapText;
-			if (!ShowRecap || string.IsNullOrEmpty(text) || recapFont == null) return;
 			float top = ChartPanel.Y + 24;
 			SimpleFont nameFont = cc.Properties.LabelFont;
 			if (nameFont != null)
@@ -1183,6 +1358,50 @@ namespace NinjaTrader.NinjaScript.Indicators
 				using (SharpDX.DirectWrite.TextLayout nl = new SharpDX.DirectWrite.TextLayout(Core.Globals.DirectWriteFactory, "Ag", nf, 1000, 200))
 					top = ChartPanel.Y + nl.Metrics.Height + 10;
 			}
+			return top;
+		}
+
+		// Levels broken: the broken DD line drawn thick in red from where price went through it, and a red banner across
+		// the top of the chart. Uses the candle that is still forming too. Returns where the recap box should start.
+		private float DrawBreak(ChartControl cc, ChartScale cs, float top)
+		{
+			BreakSnap b = breakSnap;
+			double far;
+			int s = BreakNow(b, out far);
+			if (s < 0) return top;
+			SharpDX.Direct2D1.Brush red = LineDx(BrokenBrush);
+			if (ShowVarisBands && ShowDdBands)
+			{
+				int last = State == State.Realtime ? Bars.Count - 1 : b.Bar;
+				int from = Math.Max(b.CrossBar[s] >= 0 ? b.CrossBar[s] : last, ChartBars.FromIndex), to = Math.Min(last, ChartBars.ToIndex);
+				if (from <= to)
+				{
+					float y = cs.GetYByValue(b.Band[s]);
+					float x0 = cc.GetXByBarIndex(ChartBars, from), x1 = cc.GetXByBarIndex(ChartBars, to);
+					if (x1 - x0 < 6) x1 = x0 + 6;
+					RenderTarget.DrawLine(new SharpDX.Vector2(x0, y), new SharpDX.Vector2(x1, y), red, 4f);
+				}
+			}
+			string text = (s == 0 ? "\u25B2 " : "\u25BC ") + BreakHeadline(b, s, far) + BreakStatSentence(far / b.Ri, s);
+			using (SharpDX.DirectWrite.TextFormat tf = new SharpDX.DirectWrite.TextFormat(Core.Globals.DirectWriteFactory, "Arial", SharpDX.DirectWrite.FontWeight.Bold, SharpDX.DirectWrite.FontStyle.Normal, 13))
+			using (SharpDX.DirectWrite.TextLayout layout = new SharpDX.DirectWrite.TextLayout(Core.Globals.DirectWriteFactory, text, tf, Math.Max(80f, ChartPanel.W - 40f), 200))
+			{
+				float w = layout.Metrics.Width, h = layout.Metrics.Height;
+				float x = ChartPanel.X + Math.Max(6f, (ChartPanel.W - w) / 2f);
+				red.Opacity = 0.9f;
+				RenderTarget.FillRectangle(new SharpDX.RectangleF(x - 8, top - 3, w + 16, h + 6), red);
+				red.Opacity = 1f;
+				RenderTarget.DrawTextLayout(new SharpDX.Vector2(x, top), layout, LineDx(Brushes.White), SharpDX.Direct2D1.DrawTextOptions.NoSnap);
+				return top + h + 10;
+			}
+		}
+
+		// The recap / news box, top left, starting at `top` (below the indicator-name line and any warning banner).
+		// The text wraps to the chart's width.
+		private void DrawRecapBox(ChartControl cc, float top)
+		{
+			string text = recapText;
+			if (!ShowRecap || string.IsNullOrEmpty(text) || recapFont == null) return;
 			float x = ChartPanel.X + 6;
 			using (SharpDX.DirectWrite.TextFormat tf = recapFont.ToDirectWriteTextFormat())
 			using (SharpDX.DirectWrite.TextLayout layout = new SharpDX.DirectWrite.TextLayout(Core.Globals.DirectWriteFactory, text, tf,
@@ -1384,6 +1603,7 @@ namespace NinjaTrader.NinjaScript.Indicators
 					AddToggle(menu, refresh, "Recap", () => ShowRecap, v => ShowRecap = v);
 					AddToggle(menu, refresh, "News", () => ShowNews, v => ShowNews = v);
 					AddToggle(menu, refresh, "Paste", () => ShowPasteLevels, v => ShowPasteLevels = v);
+					AddToggle(menu, refresh, "Broken warning", () => WarnLevelsBroken, v => WarnLevelsBroken = v);
 					menu.Opened += (s, e) => { foreach (Action a in refresh) a(); };
 
 					System.Windows.Controls.Button b = new System.Windows.Controls.Button
@@ -1529,6 +1749,13 @@ namespace NinjaTrader.NinjaScript.Indicators
 		[Browsable(false)] public string MhpBrushSerialize { get { return Serialize.BrushToString(MhpBrush); } set { MhpBrush = Serialize.StringToBrush(value); } }
 		[XmlIgnore][Display(Name = "Pasted HP (HP, Dyn HP)", Description = "Pasted levels named HP, Dyn HP or Dynamic HP. Teal as on the trader's chart.", Order = 12, GroupName = "9. Colours")] public Brush HpBrush { get; set; }
 		[Browsable(false)] public string HpBrushSerialize { get { return Serialize.BrushToString(HpBrush); } set { HpBrush = Serialize.StringToBrush(value); } }
+
+		// 10. Levels broken warning
+		[Display(Name = "Levels broken warning", Description = "A red banner, a thick red DD line and a line at the top of the info box once price has gone far past a DD band (previous 5 PM close +/- RI), with how often price came back to the band the same session from that far (NQ / MNQ and ES / MES). Ends when price trades back to the band, or at the 6 PM reset.", Order = 1, GroupName = "10. Levels broken warning")] public bool WarnLevelsBroken { get; set; }
+		[Range(0.25, 2)][Display(Name = "Warn once price is this far past a DD band (RI)", Description = "0.5 = half the RI (145 points at RI 290). The study's numbers are for 0.25, 0.5, 0.75, 1, 1.5 and 2 RI.", Order = 2, GroupName = "10. Levels broken warning")] public double WarnAtRi { get; set; }
+		[Display(Name = "Alert (sound and Alerts window)", Description = "When the warning starts, and again at 1 RI and 2 RI past the band; each once per break (price coming back to the band and breaking again alerts again). The sound is the one under 8. Daily file.", Order = 3, GroupName = "10. Levels broken warning")] public bool BrokenAlert { get; set; }
+		[XmlIgnore][Display(Name = "Warning colour", Order = 4, GroupName = "10. Levels broken warning")] public Brush BrokenBrush { get; set; }
+		[Browsable(false)] public string BrokenBrushSerialize { get { return Serialize.BrushToString(BrokenBrush); } set { BrokenBrush = Serialize.StringToBrush(value); } }
 
 		[Browsable(false)][XmlIgnore] public Series<double> VwapSeries { get { return Values[0]; } }
 		#endregion
