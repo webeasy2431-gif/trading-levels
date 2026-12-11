@@ -1,7 +1,7 @@
 # NinjaTrader 8 indicators
 
-Five indicators, all drawing only (no order code: they never place, change or cancel orders),
-plus one add-on that does act on orders: **PropSim Lockout** (see the last section).
+Five indicators and a drawing tool, all drawing only (no order code: they never place, change or
+cancel orders), plus one add-on that does act on orders: **PropSim Lockout** (see its section).
 
 - **PropSim Levels** (`PropSimLevels.cs`): session levels, VWAP with VARIS-style bands, S/R,
   trendlines, opening gaps (NWOG / NDOG), the daily file's levels, recap and news.
@@ -440,6 +440,30 @@ contracts. Free (NinjaTrader's own Cumulative Delta is part of its paid Order Fl
   time handled): the 6:00-6:05 PM candle starts the new session, the 4:55-5:00 PM one ends the
   old. Use intraday charts (minutes, seconds, ticks); on daily bars every bar would be its own
   session.
+
+# PropSim Box (NinjaTrader 8 drawing tool)
+
+`PropSimBox.cs`: a shaded box with a dashed line at its 50% level, the price exactly halfway between
+the box's top and bottom.
+
+## Install
+
+1. Put `PropSimBox.cs` in `Documents\NinjaTrader 8\bin\Custom\DrawingTools\` (the
+   **DrawingTools** folder).
+2. Press **F5** in the NinjaScript Editor.
+3. On a chart, open the drawing tools menu (the pencil on the toolbar, or right-click >
+   Drawing Tools) and pick **PropSim Box**.
+
+## Using it
+
+- **Draw:** click one corner, then click the opposite corner. Or click and drag.
+- **Resize:** click the box to select it, then drag any of its four corners. The 50% line follows.
+- **Move:** drag from inside the box.
+- **Look:** double-click it (or right-click > Properties): box colour and opacity, outline colour
+  and width, and the 50% line's colour, width and style (dashed by default; dotted, solid and
+  others too). Set a width or the opacity to 0 to hide that part. To make your look the default for
+  new boxes, save it as the default template in that window.
+- Defaults: grey fill at 25%, green outline, white dashed 50% line.
 
 # PropSim Lockout (NinjaTrader 8 add-on)
 
