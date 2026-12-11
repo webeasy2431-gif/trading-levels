@@ -492,7 +492,12 @@ Accounts=
   more accounts). **Looser ones wait until the next 6 PM New York**, so they can't be used to get
   out of a bad day.
 - `Accounts=` blank protects every account except Sim101 and Playback; or list them, separated by
-  commas.
+  commas. An account you add is protected at once; one you take off stays protected until 6 PM.
+
+**To see it work before relying on it,** add `Accounts=Sim101` and take a $750 loss on Sim101
+(for example 10 NQ, 3.75 points against you). Sim101 locks; your other accounts keep their own
+protection for today and from 6 PM only Sim101 is protected, so set `Accounts=` back to blank
+(or list your real accounts) before then.
 
 In the same folder: `log.txt` records every lock, unlock, cancelled order and fill it counted;
 `status.txt` shows each account's day P&L, where it locks, and NinjaTrader's own Realized figure

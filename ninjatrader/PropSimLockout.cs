@@ -416,23 +416,25 @@ namespace NinjaTrader.NinjaScript.AddOns
 			return st;
 		}
 
+		// Blank Accounts= protects every account except Sim101 and Playback. Accounts added by name during
+		// the day are protected as well, even when the day started with everything (that's stricter).
 		private bool Protected(string name)
 		{
-			if (todayAll)
-				return !(string.Equals(name, "Sim101", StringComparison.OrdinalIgnoreCase)
-					|| name.StartsWith("Playback", StringComparison.OrdinalIgnoreCase)
-					|| name.StartsWith("Backtest", StringComparison.OrdinalIgnoreCase));
-			return todayNames.Contains(name);
+			if (todayNames.Contains(name))
+				return true;
+			return todayAll && !(string.Equals(name, "Sim101", StringComparison.OrdinalIgnoreCase)
+				|| name.StartsWith("Playback", StringComparison.OrdinalIgnoreCase)
+				|| name.StartsWith("Backtest", StringComparison.OrdinalIgnoreCase));
 		}
 
 		private string AccountsText()
 		{
-			if (todayAll)
-				return "every account except Sim101 and Playback";
-			if (todayNames.Count == 0)
-				return "none";
 			List<string> names = new List<string>(todayNames);
 			names.Sort(StringComparer.OrdinalIgnoreCase);
+			if (todayAll)
+				return "every account except Sim101 and Playback" + (names.Count > 0 ? ", plus " + string.Join(", ", names.ToArray()) : "");
+			if (names.Count == 0)
+				return "none";
 			return string.Join(", ", names.ToArray());
 		}
 
@@ -1015,7 +1017,7 @@ namespace NinjaTrader.NinjaScript.AddOns
 			else
 			{
 				foreach (string n in s.Names)
-					if (!todayAll && todayNames.Add(n))
+					if (!Protected(n) && todayNames.Add(n))
 						now.Add("protect " + n);
 				bool fewer = todayAll;
 				foreach (string n in todayNames)
