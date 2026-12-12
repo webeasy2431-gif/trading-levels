@@ -2,54 +2,42 @@
   "version": 1,
   "market": "MNQ",
   "priceSource": "Yahoo Finance MNQ=F daily bars (CME Micro E-mini Nasdaq-100 futures)",
-  "generatedAt": "2026-12-11T03:26:01-05:00",
+  "generatedAt": "2026-12-12T06:52:37-05:00",
   "session": {
-    "tradingDay": "2026-12-11",
-    "start": "2026-12-10T18:00:00-05:00",
-    "end": "2026-12-11T17:00:00-05:00"
+    "tradingDay": "2026-12-14",
+    "start": "2026-12-13T18:00:00-05:00",
+    "end": "2026-12-14T17:00:00-05:00"
   },
   "levels": [
     {
-      "price": 27071.5,
+      "price": 26527.75,
       "label": "PD High",
       "kind": "resistance",
-      "why": "Previous trading day's high (Thu 10 Dec)."
+      "why": "Previous trading day's high (Fri 11 Dec)."
     },
     {
-      "price": 25896.5,
+      "price": 25637.5,
       "label": "PD Low",
       "kind": "support",
-      "why": "Previous trading day's low (Thu 10 Dec)."
+      "why": "Previous trading day's low (Fri 11 Dec)."
     },
     {
-      "price": 26015.0,
+      "price": 26322.5,
       "label": "PD Close",
       "kind": "reference",
-      "why": "Previous trading day's settlement price, Yahoo's daily close (Thu 10 Dec). A chart's last trade at 5 PM can differ."
-    },
-    {
-      "price": 27793.0,
-      "label": "Prev Week High",
-      "kind": "resistance",
-      "why": "High of the week of Mon 30 Nov."
-    },
-    {
-      "price": 26768.25,
-      "label": "Prev Week Low",
-      "kind": "support",
-      "why": "Low of the week of Mon 30 Nov."
+      "why": "Previous trading day's settlement price, Yahoo's daily close (Fri 11 Dec). A chart's last trade at 5 PM can differ."
     },
     {
       "price": 27120.0,
-      "label": "Week High",
+      "label": "Prev Week High",
       "kind": "resistance",
-      "why": "High of this week so far."
+      "why": "High of the week of Mon 07 Dec."
     },
     {
-      "price": 25896.5,
-      "label": "Week Low",
+      "price": 25637.5,
+      "label": "Prev Week Low",
       "kind": "support",
-      "why": "Low of this week so far."
+      "why": "Low of the week of Mon 07 Dec."
     },
     {
       "price": 28970.75,
@@ -64,39 +52,18 @@
       "why": "Low of November 2026."
     }
   ],
-  "atr14": 928.96,
+  "atr14": 876.12,
   "riskInterval": {
     "product": "NQ / MNQ",
     "manual": 290.75,
     "manualDate": "2026-12-11",
-    "estimate": 285.5,
+    "estimate": 290.0,
     "method": "price x stdev(20 daily log returns) x calibration factor",
-    "factor": 0.4318,
+    "factor": 0.4291,
     "calibratedOn": 8,
     "note": "Estimate, not the trader's number. The manual value is the last one the trader showed."
   },
-  "events": [
-    {
-      "time": "2026-12-11T02:00:00-05:00",
-      "timeNY": "Fri 2:00 AM",
-      "currency": "GBP",
-      "title": "GDP m/m",
-      "impact": "High",
-      "forecast": "0.1%",
-      "previous": "0.2%",
-      "inSession": true
-    },
-    {
-      "time": "2026-12-11T14:00:00-05:00",
-      "timeNY": "Fri 2:00 PM",
-      "currency": "USD",
-      "title": "FOMC Member Waller Speaks",
-      "impact": "Medium",
-      "forecast": null,
-      "previous": null,
-      "inSession": true
-    }
-  ],
+  "events": [],
   "recap": null,
   "recapNote": "The recap and the 'why' notes are added by the daily Claude research run."
 }
