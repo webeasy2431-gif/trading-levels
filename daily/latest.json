@@ -2,7 +2,7 @@
   "version": 1,
   "market": "MNQ",
   "priceSource": "Yahoo Finance MNQ=F daily bars (CME Micro E-mini Nasdaq-100 futures)",
-  "generatedAt": "2026-12-13T04:41:44-05:00",
+  "generatedAt": "2026-12-13T23:43:22-05:00",
   "session": {
     "tradingDay": "2026-12-14",
     "start": "2026-12-13T18:00:00-05:00",
@@ -55,12 +55,12 @@
   "atr14": 876.12,
   "riskInterval": {
     "product": "NQ / MNQ",
-    "manual": 290.75,
-    "manualDate": "2026-12-11",
-    "estimate": 290.0,
+    "manual": 288.25,
+    "manualDate": "2026-12-14",
+    "estimate": 289.5,
     "method": "price x stdev(20 daily log returns) x calibration factor",
-    "factor": 0.4291,
-    "calibratedOn": 8,
+    "factor": 0.4281,
+    "calibratedOn": 9,
     "note": "Estimate, not the trader's number. The manual value is the last one the trader showed."
   },
   "events": [
