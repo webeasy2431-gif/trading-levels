@@ -49,3 +49,6 @@ date,product,ri,source
 2026-12-11,NQ,292.5,trader VARIS V3.0 settings (screenshot shared 6:59 PM New York 10 Dec; for trading day 11 Dec; he updated only NQ and gold this time); equals CME's March NQ long margin $42557 / $20 / 7.276 (the December margin would give 290.75)
 2026-12-11,GC,31.1,trader VARIS V3.0 settings (screenshot shared 6:59 PM New York 10 Dec; for trading day 11 Dec; he updated only NQ and gold this time)
 2026-12-11,NQ,290.75,trader VARIS V3.0 settings (screenshot shared 3:25 AM New York 11 Dec; for trading day 11 Dec; replaces the 292.5 he showed the evening before; ES 70 and GC 31.1 shown unchanged); equals CME's December NQ long margin $42305 / $20 / 7.276 = 290.71 from the 11 Dec margins page (the March margin $42557 gave 292.5)
+2026-12-14,NQ,288.25,trader VARIS V3.0 settings (screenshot shared 11:40 PM New York Sun 13 Dec; for trading day 14 Dec); $20 x 7.276 x 288.25 = CME long margin about $41,947
+2026-12-14,ES,69,trader VARIS V3.0 settings (screenshot shared 11:40 PM New York Sun 13 Dec; for trading day 14 Dec); a value his panel had not shown before; $50 x 7.276 x 69 = CME long margin about $25,102
+2026-12-14,GC,30.7,trader VARIS V3.0 settings (screenshot shared 11:40 PM New York Sun 13 Dec; for trading day 14 Dec); $100 x 7.276 x 30.7 = CME long margin about $22,337
