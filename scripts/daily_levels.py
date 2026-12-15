@@ -5,10 +5,14 @@ Runs after the CME close (GitHub Actions, see .github/workflows/daily-levels.yml
 and writes daily/latest.json plus a dated copy. Standard library only.
 
 Data (both checked to allow automated access, Nov 2026):
-  * Yahoo Finance chart API, MNQ=F: CME Micro E-mini Nasdaq-100 futures, daily
-    bars (NQ=F if MNQ=F cannot be fetched). MNQ and NQ track each other but their
-    highs and lows can differ by a few ticks, so MNQ is used to match MNQ charts.
-    Yahoo's daily close for futures is the exchange settlement price.
+  * Yahoo Finance chart API: CME Micro E-mini Nasdaq-100 futures (MNQ), daily bars of
+    the contract month NinjaTrader charts use (it rolls 8 days before the third-Friday
+    expiry, e.g. into 03-27 on 10 Dec 2026). Bars before that rollover date come from
+    the previous contract, moved by NinjaTrader's offset (the new contract's close
+    minus the old one's on the trading day before the rollover date), the way a chart
+    with NinjaTrader's "Merge back adjusted" policy shows them. Yahoo's continuous MNQ=F
+    rolls on its own schedule, so it is only a fallback. Yahoo's daily close for futures
+    is the exchange settlement price.
   * ForexFactory weekly calendar feed (nfs.faireconomy.media): event times,
     impact, forecast and previous values.
 Not used: CME's website (its terms prohibit scraping) and CBOE (blocks scripts),
@@ -53,6 +57,63 @@ def daily_bars(symbol="MNQ=F", rng="6mo"):
             continue
         bars.append({"ts": t, "date": dt.datetime.fromtimestamp(t, NY).date(), "o": o, "h": h, "l": l, "c": c})
     return bars
+
+
+MONTH_CODES = {3: "H", 6: "M", 9: "U", 12: "Z"}
+
+
+def third_friday(y, m):
+    d = dt.date(y, m, 15)
+    while d.weekday() != 4:
+        d += dt.timedelta(days=1)
+    return d
+
+
+def contract(y, m):
+    """A quarterly contract: name as NinjaTrader shows it, Yahoo symbol, and NinjaTrader's
+    rollover date out of it (8 days before the third-Friday expiry)."""
+    return {"y": y, "m": m, "name": f"{m:02d}-{y % 100:02d}", "yahoo": f"MNQ{MONTH_CODES[m]}{y % 100:02d}.CME",
+            "rollOut": third_friday(y, m) - dt.timedelta(days=8)}
+
+
+def ninja_front(session_day):
+    """The contract NinjaTrader's charts use for `session_day`, and the one before it."""
+    y, m = session_day.year, ((session_day.month - 1) // 3) * 3 + 3
+    c = contract(y, m)
+    if session_day >= c["rollOut"]:
+        y, m = (y + 1, 3) if m == 12 else (y, m + 3)
+        c = contract(y, m)
+    py, pm = (c["y"] - 1, 12) if c["m"] == 3 else (c["y"], c["m"] - 3)
+    return c, contract(py, pm)
+
+
+def merged_bars(session_day):
+    """Daily bars as a NinjaTrader chart of the current contract shows them with the
+    "Merge back adjusted" policy: the current contract from the rollover date, and the
+    previous contract before it, moved by the rollover offset."""
+    cur, prev = ninja_front(session_day)
+    roll = prev["rollOut"]
+    new = daily_bars(cur["yahoo"])
+    old, old_src = None, prev["yahoo"]
+    try:
+        old = daily_bars(prev["yahoo"])
+    except Exception as e:  # Yahoo drops expired contracts; its continuous MNQ=F still has the old bars
+        print(f"{prev['yahoo']} failed ({e}); using MNQ=F for the bars before {roll}")
+    if not old or not any(b["date"] < roll for b in old):
+        old, old_src = daily_bars("MNQ=F"), "MNQ=F"
+    old = [b for b in old if b["date"] < roll]
+    newer = [b for b in new if b["date"] >= roll]
+    # Offset: the two contracts' closes on the last trading day before the rollover date.
+    closes_new = {b["date"]: b["c"] for b in new if b["date"] < roll}
+    common = sorted(set(closes_new) & {b["date"] for b in old})
+    if not common:
+        raise SystemExit(f"no trading day before {roll} with both {old_src} and {cur['yahoo']}; not writing levels")
+    day = common[-1]
+    offset = closes_new[day] - [b["c"] for b in old if b["date"] == day][-1]
+    shifted = [dict(b, o=b["o"] + offset, h=b["h"] + offset, l=b["l"] + offset, c=b["c"] + offset) for b in old]
+    info = {"name": cur["name"], "yahoo": cur["yahoo"], "rolledFrom": prev["name"], "rolloverDate": roll.isoformat(),
+            "offset": round(offset, 2), "offsetDay": day.isoformat(), "olderBarsFrom": old_src}
+    return shifted + newer, info
 
 
 def next_trading_day(now):
@@ -202,20 +263,22 @@ def events(session_day):
 def main():
     now = dt.datetime.now(NY)
     session_day = next_trading_day(now)
+    contract_info = None
     try:
-        symbol = "MNQ=F"
-        bars = daily_bars(symbol)
-        source = "Yahoo Finance MNQ=F daily bars (CME Micro E-mini Nasdaq-100 futures)"
-    except Exception as e:  # fall back to the full-size contract, and say so
-        print(f"MNQ=F failed ({e}); using NQ=F")
-        symbol = "NQ=F"
-        bars = daily_bars(symbol)
-        source = "Yahoo Finance NQ=F daily bars (CME E-mini Nasdaq-100; MNQ highs and lows can differ by a few ticks)"
+        bars, contract_info = merged_bars(session_day)
+        source = (f"Yahoo Finance {contract_info['yahoo']} daily bars (CME Micro E-mini Nasdaq-100, {contract_info['name']}); "
+                  f"days before the {contract_info['rolloverDate']} rollover are {contract_info['olderBarsFrom']} "
+                  f"{'+' if contract_info['offset'] >= 0 else '-'} {abs(contract_info['offset']):.2f} (NinjaTrader's merge back adjusted)")
+    except Exception as e:  # fall back to Yahoo's continuous contract, and say so
+        print(f"contract bars failed ({e}); using MNQ=F")
+        bars = daily_bars("MNQ=F")
+        source = "Yahoo Finance MNQ=F daily bars (Yahoo's continuous contract; it may not be the month your chart shows)"
     done, lvls = levels_from(bars, session_day)
     start = session_start(session_day)
     doc = {
         "version": 1,
         "market": "MNQ",
+        "contract": contract_info,
         "priceSource": source,
         "generatedAt": now.isoformat(timespec="seconds"),
         "session": {"tradingDay": session_day.isoformat(), "start": start.isoformat(), "end": (start + dt.timedelta(hours=23)).isoformat()},

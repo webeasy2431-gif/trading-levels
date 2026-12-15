@@ -37,8 +37,13 @@ New York.
 
 ## Data sources
 
-- Yahoo Finance chart API, `MNQ=F` daily bars (CME Micro E-mini Nasdaq-100 futures), with `NQ=F`
-  as a fallback. Yahoo's daily close for futures is the settlement price. The bar of the session
+- Yahoo Finance chart API, daily bars of the MNQ contract month NinjaTrader charts use. NinjaTrader
+  rolls 8 days before the third-Friday expiry (into 03-27 on 10 Dec 2026). Days before that rollover
+  date come from the previous contract, moved by NinjaTrader's offset (the new contract's close minus
+  the old one's on the trading day before the rollover date), as a chart with NinjaTrader's "Merge back
+  adjusted" policy shows them. The file's `contract` field gives the month, the offset and the
+  rollover date. Yahoo's continuous `MNQ=F` is only a fallback: it rolls on its own schedule (it
+  moved to March on 14 Dec 2026). Yahoo's daily close for futures is the settlement price. The bar of the session
   still in progress is left out, so the previous day is always a finished trading day.
 - ForexFactory weekly calendar feed (`nfs.faireconomy.media`).
 - Not used: CME Group's website (its terms prohibit scraping) and CBOE (blocks scripts).

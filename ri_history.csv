@@ -52,3 +52,7 @@ date,product,ri,source
 2026-12-14,NQ,288.25,trader VARIS V3.0 settings (screenshot shared 11:40 PM New York Sun 13 Dec; for trading day 14 Dec); $20 x 7.276 x 288.25 = CME long margin about $41,947
 2026-12-14,ES,69,trader VARIS V3.0 settings (screenshot shared 11:40 PM New York Sun 13 Dec; for trading day 14 Dec); a value his panel had not shown before; $50 x 7.276 x 69 = CME long margin about $25,102
 2026-12-14,GC,30.7,trader VARIS V3.0 settings (screenshot shared 11:40 PM New York Sun 13 Dec; for trading day 14 Dec); $100 x 7.276 x 30.7 = CME long margin about $22,337
+2026-12-15,NQ,289.5,trader VARIS V3.0 settings (screenshot shared 8:17 PM New York 14 Dec; for trading day 15 Dec); $20 x 7.276 x 289.5 = CME long margin about $42,128
+2026-12-15,ES,69.25,trader VARIS V3.0 settings (screenshot shared 8:17 PM New York 14 Dec; for trading day 15 Dec); $50 x 7.276 x 69.25 = CME long margin about $25,193
+2026-12-15,GC,30.6,trader VARIS V3.0 settings (screenshot shared 8:17 PM New York 14 Dec; for trading day 15 Dec); $100 x 7.276 x 30.6 = CME long margin about $22,265
+2026-12-15,CL,1.03,trader VARIS V3.0 settings (screenshot shared 8:17 PM New York 14 Dec; for trading day 15 Dec); $1000 x 7.276 x 1.03 = CME long margin about $7,494
