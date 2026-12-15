@@ -163,7 +163,7 @@ namespace NinjaTrader.NinjaScript.Indicators
 
 				// 2. VARIS risk interval by product family (the trader's panels: NQ and gold for trading day 11 Dec 2026,
 				// the others for 10 Dec, the last day he updated them)
-				RiNq = 289.5; RiEs = 69.25; RiGc = 30.6; RiCl = 1.03; RiSi = 0.495; RiVix = 4.25;
+				RiNq = 287.25; RiEs = 68.75; RiGc = 30.2; RiCl = 1.04; RiSi = 0.495; RiVix = 4.25;
 				RiYm = 423; RiRty = 59.6; RiBtc = 1655; RiNg = 0.043; Ri6E = 0; Ri6B = 0; Ri6J = 0;
 				RiOther = 5; ForceOther = false; MarginDivisor = 7.276;
 				VixSymbol = "VX 12-26";
