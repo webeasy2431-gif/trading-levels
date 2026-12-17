@@ -1,5 +1,5 @@
 {
- "generatedAt": "2026-12-17T21:15:00Z",
+ "generatedAt": "2026-12-17T21:20:03Z",
  "source": "Yahoo Finance: QQQ 1-minute and daily bars, NQ futures 1-minute bars",
  "method": "Volume levels: QQQ 1-minute volume spread over each minute's range, smoothed +/-10 cents, peaks 40 cents apart, for the previous session, each earlier session in the data, today so far and the last 5 sessions together; 'untested' = QQQ has not traded at the level in regular hours since. Futures price = QQQ price x the median ratio of contract to QQQ closes in the latest session; QQQ Close and Open use the median over that session's last or first 10 minutes.",
  "previousSession": "2026-12-17",
@@ -60,7 +60,7 @@
    "minutes": 390,
    "badVolumeMinutes": 18,
    "volumeUsed": 49479192,
-   "dailyVolume": 54066192,
+   "dailyVolume": 56203271,
    "volumeLevels": true,
    "officialOpen": 650.73,
    "officialClose": 667.39
