@@ -1,6 +1,6 @@
 # NinjaTrader 8 indicators
 
-Five indicators and a drawing tool, all drawing only (no order code: they never place, change or
+Six indicators and a drawing tool, all drawing only (no order code: they never place, change or
 cancel orders), plus one add-on that does act on orders: **PropSim Lockout** (see its section).
 
 - **PropSim Levels** (`PropSimLevels.cs`): session levels, VWAP with VARIS-style bands, S/R,
@@ -13,8 +13,10 @@ cancel orders), plus one add-on that does act on orders: **PropSim Lockout** (se
   and the QQQ open / close, in NQ / MNQ prices for the contract on the chart.
 - **PropSim CVD** (`PropSimCvd.cs`): cumulative volume delta as a line in its own panel, reset
   each session, with marks where price and CVD diverge.
+- **PropSim Iceberg** (`PropSimIceberg.cs`): hidden buyers and sellers, prices where far more
+  contracts traded than the order book ever showed while price held. Live data only.
 
-Jump to: [PropSim Footprint](#propsim-footprint) · [PropSim Velocity](#propsim-velocity) · [PropSim ETF Pivots](#propsim-etf-pivots)
+Jump to: [PropSim Footprint](#propsim-footprint) · [PropSim Velocity](#propsim-velocity) · [PropSim ETF Pivots](#propsim-etf-pivots) · [PropSim Iceberg](#propsim-iceberg)
 
 # PropSim Levels (NinjaTrader 8 indicator)
 
@@ -476,6 +478,105 @@ contracts. Free (NinjaTrader's own Cumulative Delta is part of its paid Order Fl
   time handled): the 6:00-6:05 PM candle starts the new session, the 4:55-5:00 PM one ends the
   old. Use intraday charts (minutes, seconds, ticks); on daily bars every bar would be its own
   session.
+
+# PropSim Iceberg
+
+Marks prices where a hidden ("iceberg") or refilling order is soaking up trades: far more
+contracts traded at the best bid or offer than were ever showing there, and price held. It needs
+only Level 1 (the best bid and offer and their sizes), not market depth. Only trades that
+actually happened count, so orders that are shown and then pulled can't fool it.
+
+## What it shows
+
+- **Green line, "Hidden buyer 420 (max 12 shown)":** sellers hit the bid at that price for 420
+  contracts while it never showed more than 12 at once, and the bid held. Someone is buying
+  there: **support**. The label sits under the line.
+- **Pink line, "Hidden seller ...":** buyers lifted the offer at that price far more than it ever
+  showed, and it held: **resistance**. The label sits above the line.
+- The line runs to the right while the level holds. "x2" means it was found again on a later
+  visit (the contracts are added up).
+- **Broken:** when price trades **4 ticks** through it, the line stops there and turns grey
+  ("broken"): the hidden order was used up or pulled. Broken levels are removed after 60 minutes.
+- **Readout** (bottom left): live or waiting, the normal size at the best price, how many levels
+  are holding and broken.
+- **Alerts** (sound and NinjaTrader's Alerts window) when a level is found and when one breaks.
+
+A price counts when, during one visit (defaults):
+
+- the contracts traded into it reach **3 times the most that were ever showing** there at once,
+- and **4 times the normal size** at the best bid / offer (the median of the last few thousand
+  quotes on this instrument), so ordinary busy prices on a deep book don't count,
+- and **at least 15 contracts**,
+- while it was still the best bid (offer): **price held**.
+
+Only trades after that price's first quote count (a trade printed before its quote shows no size
+to compare with). If the bid steps up and comes back within 15 seconds, the count there carries
+on; if the bid dropped below the price in between, it starts again.
+
+## Using it to decide on a trade
+
+It is a confirmation at a level, not a signal on its own.
+
+- **Long:** price comes down into a support you already have (lower DD band, VARIS zone, Dyn HP /
+  MHP, previous low, NDOG) and a **hidden buyer** appears there: buyers are defending it. Enter
+  near the level, with the stop just past where it counts as broken (more than 4 ticks through:
+  if the hidden buyer breaks, the reason for the trade is gone), and target the next level. It is
+  stronger when price starts lifting off the level and the footprint / CVD agree.
+- **Short:** the mirror image, a **hidden seller** at a resistance you already have.
+- **A break is a warning:** when a level breaks (grey line, alert), whoever was defending it has
+  stopped, and price often moves fast through it. Don't hold a trade against a broken level, and
+  don't buy a broken hidden buyer; a retest of it from below can be a short.
+- **While in a trade:** a hidden seller appearing above you while long (or a hidden buyer below
+  you while short) is a reason to take profit or tighten the stop.
+- A level found away from any of your levels counts for less. On a strong trend day (for example
+  after a DD band break) a hidden buyer may only slow the drop, so keep longs small there.
+
+## Install and set up
+
+1. Download `PropSimIceberg.cs`, put it in `Documents\NinjaTrader 8\bin\Custom\Indicators\`,
+   and press **F5** in the NinjaScript Editor. Send Claude a screenshot of any errors.
+2. Right-click the chart -> **Indicators** -> **PropSim Iceberg** -> Add -> OK. No Tick Replay is
+   needed.
+3. It starts with live data: the first 100 quote updates (a few seconds) set the normal size, then
+   it watches. Levels it finds are drawn again when the chart reloads (from the log file).
+4. Optional: also add it to an **NQ** chart if your feed has NQ. The bigger hidden orders tend to
+   be on the full-size contract, and MNQ trades at the same prices, so an NQ level applies to MNQ.
+
+## Settings
+
+- **1. Detection:** traded vs most shown (3x), traded vs normal size (4x), minimum contracts (15),
+  price comes back within (15 s), broken when traded through by (4 ticks).
+- **2. Display:** keep unbroken levels (24 h after the last hit), keep broken levels (60 min),
+  labels, readout and where it goes, line width, font size.
+- **3. Alerts and log:** alert when found, alert when broken, sound file, write the log file,
+  redraw levels from the log.
+- **4. Colours:** hidden buyer, hidden seller, broken.
+
+## The log: does it actually help?
+
+Every level found, every break and each find's outcome go to
+`Documents\NinjaTrader 8\PropSimIceberg\iceberg_log.csv` (one line per event, even with several
+charts open). The **result** line, 30 minutes after each find, has how many ticks price went for
+the level and against it within 5, 15 and 30 minutes, and whether and when it broke. A find
+still waiting when the chart closes gets a **partial** line with what was known.
+
+After a week or two of live trading, send Claude the file: it can measure how often price moved
+in the level's favour before going against it, whether finds at your other levels did better,
+and whether the thresholds should change.
+
+## Notes
+
+- **Live only.** NinjaTrader keeps no history of order-book sizes, so nothing is found on past
+  candles or while NinjaTrader is closed. A level found earlier and logged is drawn again after a
+  reload; if price broke it while the chart was closed, the candles show that and it is drawn
+  broken.
+- It can't see orders resting away from the current price (that needs market depth, Level 2).
+- Some finds are many traders adding to the same price rather than one hidden order. Either way,
+  buyers (or sellers) kept defending it.
+- With the indicator on two charts of the same instrument you get two alerts per event; the log
+  is written once.
+- Levels belong to one contract month (e.g. MNQ 03-27); after the roll the old month's aren't
+  drawn.
 
 # PropSim Box (NinjaTrader 8 drawing tool)
 
