@@ -57,6 +57,19 @@ and the previous file stays in place.
 Add a line to `ri_history.csv` when he shows a new value on stream
 (`date,product,ri,source`). The estimate recalibrates on the next run.
 
+CME maintenance margins seen on cmegroup.com go in `cme_margins.csv`
+(`date,product,contract,maintenance_long_usd,maintenance_short_usd,source`). His RI has matched
+the front-month long margin / dollars per point / 7.276, shown rounded down to the tick.
+
+## The trader's published levels (`trader_levels.csv`)
+
+One row per trading day and market for the levels he shows on stream, so they are kept for
+training and checking: DD band lines (`dd_upper`, `dd_lower`, their centre and the RI they imply),
+`dyn_hp` / `dyn_mhp` (published at 5:30 PM New York for the next session), `hp` / `mhp`
+(published at the 9:30 AM open), any other labelled lines, his label conditions (Support /
+Resistance, Res, DD bias) and where each number came from. Prices are on the contract named in
+`contract`. Only numbers read from his charts go in; an empty cell means not seen.
+
 ## ETF pivots (`etf/latest.json`)
 
 QQQ volume levels and the QQQ open / close in Nasdaq-100 futures prices, drawn by the

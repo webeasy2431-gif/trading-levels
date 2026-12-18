@@ -1,0 +1,9 @@
+trading_day,market,contract,dd_upper,dd_lower,dd_centre,ri_from_dd,dyn_hp,dyn_mhp,hp,mhp,other_levels,conditions,source
+2026-11-24,NQ,12-26,,26572.50,,,,,,,,,24 Nov screenshot of his chart: lower DD line only; it equals NQ's 4:59 PM candle close on 23 Nov (26845.00) - his RI 272.5
+2026-12-07,NQ,12-26,27220.22,26629.78,26925.00,295.22,,,,,,,his published DD lines for the 7 Dec session (his VARIS showed them rounded as 27220.00 / 26630.00; the same 26630.00 was on another trader's chart)
+2026-12-14,NQ,12-26,26636.75,26060.25,26348.50,288.25,26323.43,26200.14,,,,,his December NQ chart shared for trading day 14 Dec; screenshot no longer on file (lost when the session moved machines); numbers as read from it at the time
+2026-12-15,NQ,03-27,,,,,,,,,,every label read Resistance; Res < 0; DD < 0.5,his March NQ chart for trading day 15 Dec; the level numbers were not written down and the screenshot is no longer on file
+2026-12-16,NQ,03-27,,,,,26051.50,26217.50,,,Globex Open 26066.25,,his March NQ chart shared for trading day 16 Dec; screenshot no longer on file (lost when the session moved machines); numbers as read from it at the time
+2026-12-16,GC,02-27,3755.2,3694.7,3724.95,30.25,3725.7,3747.7,,,,,his gold (GC Feb) chart shared for trading day 16 Dec; screenshot no longer on file (lost when the session moved machines); numbers as read from it at the time
+2026-12-17,NQ,03-27,26849.50,26278.50,26564.00,285.50,26515.25,26473.75,,,Globex Open label 26593.50 shown during the 5-6 PM break (matches no 6 PM open in our data); unlabelled yellow line 26356.25; unlabelled red shaded zone about 26640-26750,,"his TradingView NQH2027 5-minute chart, screenshot shared 5:50 PM New York 16 Dec"
+2026-12-17,GC,02-27,3707.2,3645.8,3676.5,30.7,3676.9,3676.6,,,Globex Open label 3678.3 shown during the 5-6 PM break,,"his TradingView GC1! (GCG2027) 5-minute chart, screenshot shared 5:51 PM New York 16 Dec"
