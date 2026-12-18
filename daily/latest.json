@@ -11,11 +11,11 @@
     "olderBarsFrom": "MNQZ26.CME"
   },
   "priceSource": "Yahoo Finance MNQH27.CME daily bars (CME Micro E-mini Nasdaq-100, 03-27); days before the 2026-12-10 rollover are MNQZ26.CME + 287.75 (NinjaTrader's merge back adjusted)",
-  "generatedAt": "2026-12-16T21:29:43-05:00",
+  "generatedAt": "2026-12-17T19:30:51-05:00",
   "session": {
-    "tradingDay": "2026-12-17",
-    "start": "2026-12-16T18:00:00-05:00",
-    "end": "2026-12-17T17:00:00-05:00"
+    "tradingDay": "2026-12-18",
+    "start": "2026-12-17T18:00:00-05:00",
+    "end": "2026-12-18T17:00:00-05:00"
   },
   "levels": [
     {
@@ -76,105 +76,15 @@
   "atr14": 723.21,
   "riskInterval": {
     "product": "NQ / MNQ",
-    "manual": 285.25,
-    "manualDate": "2026-12-17",
-    "estimate": 288.0,
+    "manual": 288.25,
+    "manualDate": "2026-12-18",
+    "estimate": 288.25,
     "method": "price x stdev(20 daily log returns) x calibration factor",
-    "factor": 0.4282,
-    "calibratedOn": 13,
+    "factor": 0.4284,
+    "calibratedOn": 14,
     "note": "Estimate, not the trader's number. The manual value is the last one the trader showed."
   },
   "events": [
-    {
-      "time": "2026-12-16T19:30:00-05:00",
-      "timeNY": "Wed 7:30 PM",
-      "currency": "AUD",
-      "title": "Employment Change",
-      "impact": "High",
-      "forecast": "21.5K",
-      "previous": "-43.5K",
-      "inSession": true
-    },
-    {
-      "time": "2026-12-16T19:30:00-05:00",
-      "timeNY": "Wed 7:30 PM",
-      "currency": "AUD",
-      "title": "Unemployment Rate",
-      "impact": "High",
-      "forecast": "4.9%",
-      "previous": "4.9%",
-      "inSession": true
-    },
-    {
-      "time": "2026-12-17T07:00:00-05:00",
-      "timeNY": "Thu 7:00 AM",
-      "currency": "GBP",
-      "title": "Monetary Policy Summary",
-      "impact": "High",
-      "forecast": null,
-      "previous": null,
-      "inSession": true
-    },
-    {
-      "time": "2026-12-17T07:00:00-05:00",
-      "timeNY": "Thu 7:00 AM",
-      "currency": "GBP",
-      "title": "MPC Official Bank Rate Votes",
-      "impact": "High",
-      "forecast": "5-0-4",
-      "previous": "9-0-0",
-      "inSession": true
-    },
-    {
-      "time": "2026-12-17T07:00:00-05:00",
-      "timeNY": "Thu 7:00 AM",
-      "currency": "GBP",
-      "title": "Official Bank Rate",
-      "impact": "High",
-      "forecast": "4.25%",
-      "previous": "4.00%",
-      "inSession": true
-    },
-    {
-      "time": "2026-12-17T08:15:00-05:00",
-      "timeNY": "Thu 8:15 AM",
-      "currency": "EUR",
-      "title": "Main Refinancing Rate",
-      "impact": "High",
-      "forecast": "2.90%",
-      "previous": "2.65%",
-      "inSession": true
-    },
-    {
-      "time": "2026-12-17T08:15:00-05:00",
-      "timeNY": "Thu 8:15 AM",
-      "currency": "EUR",
-      "title": "Monetary Policy Statement",
-      "impact": "High",
-      "forecast": null,
-      "previous": null,
-      "inSession": true
-    },
-    {
-      "time": "2026-12-17T08:30:00-05:00",
-      "timeNY": "Thu 8:30 AM",
-      "currency": "USD",
-      "title": "Philly Fed Manufacturing Index",
-      "impact": "Medium",
-      "forecast": "12.3",
-      "previous": "6.3",
-      "inSession": true
-    },
-    {
-      "time": "2026-12-17T08:45:00-05:00",
-      "timeNY": "Thu 8:45 AM",
-      "currency": "EUR",
-      "title": "ECB Press Conference",
-      "impact": "High",
-      "forecast": null,
-      "previous": null,
-      "inSession": true
-    },
     {
       "time": "2026-12-17T22:30:00-05:00",
       "timeNY": "Thu 10:30 PM",
@@ -183,7 +93,7 @@
       "impact": "High",
       "forecast": "<1.50%",
       "previous": "<1.25%",
-      "inSession": false
+      "inSession": true
     },
     {
       "time": "2026-12-17T22:30:00-05:00",
@@ -193,7 +103,7 @@
       "impact": "High",
       "forecast": null,
       "previous": null,
-      "inSession": false
+      "inSession": true
     },
     {
       "time": "2026-12-18T01:30:00-05:00",
@@ -203,7 +113,7 @@
       "impact": "High",
       "forecast": null,
       "previous": null,
-      "inSession": false
+      "inSession": true
     },
     {
       "time": "2026-12-18T10:00:00-05:00",
@@ -213,7 +123,7 @@
       "impact": "Medium",
       "forecast": "55.8",
       "previous": "55.7",
-      "inSession": false
+      "inSession": true
     },
     {
       "time": "2026-12-18T10:00:00-05:00",
@@ -223,7 +133,7 @@
       "impact": "Medium",
       "forecast": null,
       "previous": "3.5%",
-      "inSession": false
+      "inSession": true
     }
   ],
   "recap": null,
