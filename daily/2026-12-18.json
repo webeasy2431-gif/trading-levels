@@ -11,7 +11,7 @@
     "olderBarsFrom": "MNQZ26.CME"
   },
   "priceSource": "Yahoo Finance MNQH27.CME daily bars (CME Micro E-mini Nasdaq-100, 03-27); days before the 2026-12-10 rollover are MNQZ26.CME + 287.75 (NinjaTrader's merge back adjusted)",
-  "generatedAt": "2026-12-17T19:30:51-05:00",
+  "generatedAt": "2026-12-17T20:30:12-05:00",
   "session": {
     "tradingDay": "2026-12-18",
     "start": "2026-12-17T18:00:00-05:00",
@@ -19,22 +19,22 @@
   },
   "levels": [
     {
-      "price": 26646.75,
+      "price": 27725.25,
       "label": "PD High",
       "kind": "resistance",
-      "why": "Previous trading day's high (Wed 16 Dec)."
+      "why": "Previous trading day's high (Thu 17 Dec)."
     },
     {
-      "price": 25812.25,
+      "price": 26501.25,
       "label": "PD Low",
       "kind": "support",
-      "why": "Previous trading day's low (Wed 16 Dec)."
+      "why": "Previous trading day's low (Thu 17 Dec)."
     },
     {
-      "price": 26520.25,
+      "price": 27668.0,
       "label": "PD Close",
       "kind": "reference",
-      "why": "Previous trading day's settlement price, Yahoo's daily close (Wed 16 Dec). A chart's last trade at 5 PM can differ."
+      "why": "Previous trading day's settlement price, Yahoo's daily close (Thu 17 Dec). A chart's last trade at 5 PM can differ."
     },
     {
       "price": 27407.75,
@@ -49,7 +49,7 @@
       "why": "Low of the week of Mon 07 Dec."
     },
     {
-      "price": 26999.5,
+      "price": 27725.25,
       "label": "Week High",
       "kind": "resistance",
       "why": "High of this week so far."
@@ -73,14 +73,14 @@
       "why": "Low of November 2026."
     }
   ],
-  "atr14": 723.21,
+  "atr14": 748.32,
   "riskInterval": {
     "product": "NQ / MNQ",
     "manual": 288.25,
     "manualDate": "2026-12-18",
-    "estimate": 288.25,
+    "estimate": 321.75,
     "method": "price x stdev(20 daily log returns) x calibration factor",
-    "factor": 0.4284,
+    "factor": 0.4277,
     "calibratedOn": 14,
     "note": "Estimate, not the trader's number. The manual value is the last one the trader showed."
   },
