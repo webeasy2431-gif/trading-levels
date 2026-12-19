@@ -11,54 +11,42 @@
     "olderBarsFrom": "MNQZ26.CME"
   },
   "priceSource": "Yahoo Finance MNQH27.CME daily bars (CME Micro E-mini Nasdaq-100, 03-27); days before the 2026-12-10 rollover are MNQZ26.CME + 287.75 (NinjaTrader's merge back adjusted)",
-  "generatedAt": "2026-12-18T03:18:11-05:00",
+  "generatedAt": "2026-12-18T20:22:38-05:00",
   "session": {
-    "tradingDay": "2026-12-18",
-    "start": "2026-12-17T18:00:00-05:00",
-    "end": "2026-12-18T17:00:00-05:00"
+    "tradingDay": "2026-12-21",
+    "start": "2026-12-20T18:00:00-05:00",
+    "end": "2026-12-21T17:00:00-05:00"
   },
   "levels": [
     {
-      "price": 27725.25,
+      "price": 28153.5,
       "label": "PD High",
       "kind": "resistance",
-      "why": "Previous trading day's high (Thu 17 Dec)."
+      "why": "Previous trading day's high (Fri 18 Dec)."
     },
     {
-      "price": 26501.25,
+      "price": 27370.75,
       "label": "PD Low",
       "kind": "support",
-      "why": "Previous trading day's low (Thu 17 Dec)."
+      "why": "Previous trading day's low (Fri 18 Dec)."
     },
     {
-      "price": 27668.0,
+      "price": 28126.0,
       "label": "PD Close",
       "kind": "reference",
-      "why": "Previous trading day's settlement price, Yahoo's daily close (Thu 17 Dec). A chart's last trade at 5 PM can differ."
+      "why": "Previous trading day's settlement price, Yahoo's daily close (Fri 18 Dec). A chart's last trade at 5 PM can differ."
     },
     {
-      "price": 27407.75,
+      "price": 28153.5,
       "label": "Prev Week High",
       "kind": "resistance",
-      "why": "High of the week of Mon 07 Dec."
-    },
-    {
-      "price": 25907.5,
-      "label": "Prev Week Low",
-      "kind": "support",
-      "why": "Low of the week of Mon 07 Dec."
-    },
-    {
-      "price": 27725.25,
-      "label": "Week High",
-      "kind": "resistance",
-      "why": "High of this week so far."
+      "why": "High of the week of Mon 14 Dec."
     },
     {
       "price": 25812.25,
-      "label": "Week Low",
+      "label": "Prev Week Low",
       "kind": "support",
-      "why": "Low of this week so far."
+      "why": "Low of the week of Mon 14 Dec."
     },
     {
       "price": 29258.5,
@@ -73,69 +61,18 @@
       "why": "Low of November 2026."
     }
   ],
-  "atr14": 748.32,
+  "atr14": 770.45,
   "riskInterval": {
     "product": "NQ / MNQ",
     "manual": 288.25,
     "manualDate": "2026-12-18",
-    "estimate": 321.75,
+    "estimate": 323.5,
     "method": "price x stdev(20 daily log returns) x calibration factor",
     "factor": 0.4277,
     "calibratedOn": 14,
     "note": "Estimate, not the trader's number. The manual value is the last one the trader showed."
   },
-  "events": [
-    {
-      "time": "2026-12-17T21:53:00-05:00",
-      "timeNY": "Thu 9:53 PM",
-      "currency": "JPY",
-      "title": "BOJ Policy Rate",
-      "impact": "High",
-      "forecast": "<1.50%",
-      "previous": "<1.25%",
-      "inSession": true
-    },
-    {
-      "time": "2026-12-17T21:53:00-05:00",
-      "timeNY": "Thu 9:53 PM",
-      "currency": "JPY",
-      "title": "Monetary Policy Statement",
-      "impact": "High",
-      "forecast": null,
-      "previous": null,
-      "inSession": true
-    },
-    {
-      "time": "2026-12-18T01:30:00-05:00",
-      "timeNY": "Fri 1:30 AM",
-      "currency": "JPY",
-      "title": "BOJ Press Conference",
-      "impact": "High",
-      "forecast": null,
-      "previous": null,
-      "inSession": true
-    },
-    {
-      "time": "2026-12-18T10:00:00-05:00",
-      "timeNY": "Fri 10:00 AM",
-      "currency": "USD",
-      "title": "Revised UoM Consumer Sentiment",
-      "impact": "Medium",
-      "forecast": "55.8",
-      "previous": "55.7",
-      "inSession": true
-    },
-    {
-      "time": "2026-12-18T10:00:00-05:00",
-      "timeNY": "Fri 10:00 AM",
-      "currency": "USD",
-      "title": "Revised UoM Inflation Expectations",
-      "impact": "Medium",
-      "forecast": null,
-      "previous": "3.5%",
-      "inSession": true
-    }
-  ],
+  "events": [],
   "recap": null,
   "recapNote": "The recap and the 'why' notes are added by the daily Claude research run."
 }
