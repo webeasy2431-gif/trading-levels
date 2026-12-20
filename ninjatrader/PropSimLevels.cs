@@ -42,6 +42,55 @@ namespace NinjaTrader.NinjaScript.Indicators
 	public enum PslNyOpen { Auto, EightTwentyNewYork, NineThirtyNewYork }
 	public enum PslDdCentre { PreviousClose, Vwap }
 
+	// VWAP sums from the full-size contract's 1-minute bars (GC on an MGC chart, NQ on MNQ, ...), read in time order up to
+	// each closed chart candle. Free of NinjaTrader types so it can be tested on its own.
+	public class PslFullSizeVwap
+	{
+		public int Next;                                  // next bar to read
+		public double PV, V;                              // price x volume and volume since the VWAP anchor
+		public double LastClose = double.NaN;             // close of the last bar read
+		public DateTime LastTime = DateTime.MinValue;     // its time (bar end time)
+
+		public void Reset() { PV = 0; V = 0; }
+		public double Vwap { get { return V > 0 ? PV / V : double.NaN; } }
+
+		// Read every bar whose time is at or before `upto`; bars after `anchor` go into the sums (typical price x volume).
+		public void Advance(int count, Func<int, DateTime> time, Func<int, double> high, Func<int, double> low, Func<int, double> close,
+			Func<int, double> volume, DateTime upto, DateTime anchor)
+		{
+			while (Next < count)
+			{
+				DateTime t = time(Next);
+				if (t > upto) break;
+				double c = close(Next);
+				if (t > anchor)
+				{
+					double v = volume(Next);
+					if (v > 0) { PV += (high(Next) + low(Next) + c) / 3.0 * v; V += v; }
+				}
+				LastClose = c; LastTime = t;
+				Next++;
+			}
+		}
+
+		// The full-size contract for a micro, or null (a full-size chart or another market uses its own VWAP).
+		public static string RootFor(string root)
+		{
+			switch ((root ?? "").ToUpperInvariant())
+			{
+				case "MNQ": return "NQ";
+				case "MES": return "ES";
+				case "MYM": return "YM";
+				case "M2K": return "RTY";
+				case "MGC": return "GC";
+				case "SIL": return "SI";
+				case "MCL": return "CL";
+				case "MBT": return "BTC";
+				default: return null;
+			}
+		}
+	}
+
 	public class PropSimLevels : Indicator
 	{
 		#region Private state
@@ -63,10 +112,18 @@ namespace NinjaTrader.NinjaScript.Indicators
 		private double ddCentre; private bool ddCentreValid;
 		// VWAP +/- RI: the outer edge of the shaded zone (the DD lines themselves can be flat).
 		private Series<double> zoneUp, zoneDn;
+		// Full-size contract of the same month (GC 02-27 on an MGC 02-27 chart): VWAP and the DD centre come from its
+		// 1-minute bars, the way the trader's lines are drawn. fullName null = not used on this chart.
+		private string fullName;
+		private PslFullSizeVwap full;
+		private bool ddFromFull;              // ddCentre is the full-size contract's last price
+		private bool vwapFromFull;            // the last closed candle's VWAP came from the full-size contract
+		private bool fullEverData;            // the full-size series has sent at least one bar
 
 		// Last closed bar's VWAP sums, so OnRender can extend VWAP and the bands to the forming candle.
 		// FlatDd: the DD lines (plots 3 to 6) are flat, so they do not move with the live VWAP.
-		private class VwapSnap { public int Bar; public double CumPV, CumV, Vwap; public DateTime SessionEnd; public bool FlatDd; }
+		// FromFull: the sums are the full-size contract's; FullNext = its first bar not in them yet.
+		private class VwapSnap { public int Bar; public double CumPV, CumV, Vwap; public DateTime SessionEnd; public bool FlatDd; public bool FromFull; public int FullNext; }
 		private volatile VwapSnap vwapSnap;
 
 		// Opening gaps: last session's close to this session's 6 PM open (NDOG); Friday's close to Sunday's open (NWOG).
@@ -168,6 +225,7 @@ namespace NinjaTrader.NinjaScript.Indicators
 				RiOther = 5; ForceOther = false; MarginDivisor = 7.276;
 				VixSymbol = "VX 12-26";
 				VwapAnchor = PslVwapAnchor.SixPmNewYork;
+				FullSizeVwap = true;
 				ShowInnerBands = true; ShowDdBands = true; ShowThirdBands = true; ShowZoneShading = true; ShowBandLabels = true;
 				RiSource = PslRiSource.Manual;
 				DdCentre = PslDdCentre.PreviousClose;
@@ -222,8 +280,33 @@ namespace NinjaTrader.NinjaScript.Indicators
 				AddPlot(new Stroke(Brushes.CadetBlue, DashStyleHelper.Dot, 1), PlotStyle.Line, "2/3 upper");
 				AddPlot(new Stroke(Brushes.CadetBlue, DashStyleHelper.Dot, 1), PlotStyle.Line, "2/3 lower");
 			}
+			else if (State == State.Configure)
+			{
+				// The full-size contract of this chart's month as 1-minute bars, for VWAP and the DD centre.
+				fullName = null;
+				string fr = FullSizeVwap && Instrument != null ? PslFullSizeVwap.RootFor(Instrument.MasterInstrument.Name) : null;
+				string root = fr != null ? Instrument.MasterInstrument.Name : null;
+				if (fr != null && Instrument.FullName != null && Instrument.FullName.StartsWith(root, StringComparison.OrdinalIgnoreCase))
+				{
+					string name = fr + Instrument.FullName.Substring(root.Length);
+					try
+					{
+						if (NinjaTrader.Cbi.Instrument.GetInstrument(name) != null)
+						{
+							AddDataSeries(name, BarsPeriodType.Minute, 1);
+							fullName = name;
+						}
+					}
+					catch (Exception ex)
+					{
+						fullName = null;
+						Print("PropSim Levels: could not load " + name + " (" + ex.Message + "); VWAP is worked out from this chart.");
+					}
+				}
+			}
 			else if (State == State.DataLoaded)
 			{
+				full = fullName != null && BarsArray.Length > 1 ? new PslFullSizeVwap() : null;
 				chartTz = Core.Globals.GeneralOptions.TimeZoneInfo;
 				nyTz = TimeZoneInfo.FindSystemTimeZoneById("Eastern Standard Time");
 				londonTz = TimeZoneInfo.FindSystemTimeZoneById("GMT Standard Time");
@@ -389,6 +472,7 @@ namespace NinjaTrader.NinjaScript.Indicators
 
 		protected override void OnBarUpdate()
 		{
+			if (BarsInProgress != 0) return;     // the full-size series is read from here, bar by bar (FullAdvance)
 			ReadPastedRi();
 			if (CurrentBar < 1) return;
 			DateTime ny = ToZone(Time[0], nyTz);
@@ -458,8 +542,17 @@ namespace NinjaTrader.NinjaScript.Indicators
 			}
 			// DD band centre: the previous session's last price. Only when that session is on the chart and no
 			// more than a weekend / holiday passed since its last bar (otherwise a day of data is missing).
+			// With the full-size contract: its last price before the 5 PM close, when its bars reach the end of that
+			// session (within 30 minutes of this chart's last candle); otherwise this chart's.
+			bool fullOk = false;
+			if (full != null && curDay != DateTime.MinValue)
+			{
+				FullAdvance(sessionEndT < Time[0] ? sessionEndT : Time[0]);
+				fullOk = full.LastTime != DateTime.MinValue && full.LastTime <= sessionEndT && full.LastTime >= Time[1].AddMinutes(-30) && !double.IsNaN(full.LastClose);
+			}
 			ddCentreValid = curDay != DateTime.MinValue && sessionStartBar >= 0 && breakHours >= 0 && breakHours <= 80;
-			ddCentre = ddCentreValid ? lastClose : 0;
+			ddFromFull = ddCentreValid && fullOk;
+			ddCentre = !ddCentreValid ? 0 : ddFromFull ? full.LastClose : lastClose;
 			curDay = td;
 			sessionStartBar = CurrentBar;
 			dayFirstNy = ny;
@@ -619,13 +712,14 @@ namespace NinjaTrader.NinjaScript.Indicators
 		{
 			far = 0;
 			if (b == null || !WarnLevelsBroken) return -1;
-			int f = Bars.Count - 1;
-			bool forming = State == State.Realtime && f == b.Bar + 1 && Bars.GetTime(f) <= b.SessionEnd;
+			Bars mb = BarsArray[0];     // the chart's bars (with a second series, Bars can be the other one here)
+			int f = mb.Count - 1;
+			bool forming = State == State.Realtime && f == b.Bar + 1 && mb.GetTime(f) <= b.SessionEnd;
 			int side = -1; double best = 0;
 			for (int s = 0; s < 2; s++)
 			{
 				double x = b.Far[s];
-				if (forming) x = Math.Max(x, s == 0 ? Bars.GetHigh(f) - b.Band[s] : b.Band[s] - Bars.GetLow(f));
+				if (forming) x = Math.Max(x, s == 0 ? mb.GetHigh(f) - b.Band[s] : b.Band[s] - mb.GetLow(f));
 				bool on = b.WarnBar[s] >= 0 || x / b.Ri >= WarnAtRi - 1e-9;
 				if (on && x / b.Ri > best) { best = x / b.Ri; side = s; far = x; }
 			}
@@ -633,17 +727,35 @@ namespace NinjaTrader.NinjaScript.Indicators
 		}
 		#endregion
 
+		// Read the full-size contract's bars up to `upto` (bar times are bar end times, as on the chart).
+		private void FullAdvance(DateTime upto)
+		{
+			if (full == null || BarsArray.Length < 2) return;
+			Bars fb = BarsArray[1];
+			full.Advance(fb.Count, i => fb.GetTime(i), i => fb.GetHigh(i), i => fb.GetLow(i), i => fb.GetClose(i), i => fb.GetVolume(i), upto, vwapAnchorT);
+			if (full.LastTime != DateTime.MinValue) fullEverData = true;
+		}
+
 		private void UpdateVwap()
 		{
-			if (!vwapActive && Time[0] > vwapAnchorT) { vwapActive = true; cumPV = 0; cumV = 0; vwapStartBar = CurrentBar; }
-			if (!vwapActive) { for (int i = 0; i < Values.Length; i++) Values[i].Reset(); zoneUp.Reset(); zoneDn.Reset(); vwapSnap = null; return; }
+			if (!vwapActive && Time[0] > vwapAnchorT)
+			{
+				vwapActive = true; cumPV = 0; cumV = 0; vwapStartBar = CurrentBar;
+				if (full != null) full.Reset();
+			}
+			FullAdvance(Time[0]);
+			if (!vwapActive) { for (int i = 0; i < Values.Length; i++) Values[i].Reset(); zoneUp.Reset(); zoneDn.Reset(); vwapSnap = null; vwapFromFull = false; return; }
 			double typical = (High[0] + Low[0] + Close[0]) / 3.0;
 			double v = Math.Max(1, Volume[0]);
 			cumPV += typical * v; cumV += v;
-			double vwap = cumPV / cumV;
+			// The full-size contract's VWAP once it has traded this session; this chart's until then (or without its data).
+			bool fromFull = full != null && full.V > 0;
+			vwapFromFull = fromFull;
+			double vwap = fromFull ? full.Vwap : cumPV / cumV;
 			if (ShowVwap) Values[0][0] = vwap; else Values[0].Reset();
 			bool flatDd = DdCentre == PslDdCentre.PreviousClose;
-			vwapSnap = new VwapSnap { Bar = CurrentBar, CumPV = cumPV, CumV = cumV, Vwap = vwap, SessionEnd = sessionEndT, FlatDd = flatDd };
+			vwapSnap = new VwapSnap { Bar = CurrentBar, CumPV = fromFull ? full.PV : cumPV, CumV = fromFull ? full.V : cumV, Vwap = vwap, SessionEnd = sessionEndT, FlatDd = flatDd,
+				FromFull = fromFull, FullNext = fromFull ? full.Next : 0 };
 
 			double est = FileRi();
 			double ri = RiInUse();
@@ -1026,6 +1138,8 @@ namespace NinjaTrader.NinjaScript.Indicators
 			if (ShowVarisBands)
 			{
 				if (FileRi() <= 0) sb.AppendLine(string.Format(CultureInfo.InvariantCulture, "RI: in use {0} ({1})", RiInUse(), RiSourceText()));
+				string vsrc = VwapSourceText();
+				if (vsrc != null) sb.AppendLine(Wrap(vsrc, 70));
 				if (pastedRi > 0 && !PastedRiUsable())
 				{
 					string fam; double set = SettingRi(out fam);
@@ -1045,13 +1159,26 @@ namespace NinjaTrader.NinjaScript.Indicators
 				if (sb.Length > 0 && sb[sb.Length - 1] != '\n') sb.AppendLine();
 				if (!ddCentreValid) sb.AppendLine("DD Band: not drawn; the previous session's close is not on this chart (load more days).");
 				else if (ri > 0)
-					sb.AppendLine(string.Format(CultureInfo.InvariantCulture, "DD Band: {0:0.00} / {1:0.00} = previous close {2:0.00} +/- RI {3}", ddCentre + ri, ddCentre - ri, ddCentre, ri));
+					sb.AppendLine(string.Format(CultureInfo.InvariantCulture, "DD Band: {0:0.00} / {1:0.00} = previous close {2:0.00}{4} +/- RI {3}", ddCentre + ri, ddCentre - ri, ddCentre, ri,
+						ddFromFull ? " (" + fullName + ")" : ""));
 			}
 			BreakSnap bk = WarnLevelsBroken ? breakSnap : null;
 			if (bk != null)
 				for (int s = 0; s < 2; s++)
 					if (bk.WarnBar[s] >= 0) sb.Insert(0, Wrap(BreakInfoLine(bk, s), 70) + Environment.NewLine);
 			recapText = sb.ToString().TrimEnd();
+		}
+
+		// Where VWAP comes from, for the info box; null when the full-size setting does not apply to this chart.
+		private string VwapSourceText()
+		{
+			string root = Instrument.MasterInstrument.Name;
+			string fr = PslFullSizeVwap.RootFor(root);
+			if (!FullSizeVwap || fr == null) return null;
+			if (fullName == null) return "VWAP: from this " + root + " chart (" + fr + " for this month is not in NinjaTrader's instrument list).";
+			if (vwapFromFull) return "VWAP: from " + fullName + " (full-size), as the trader draws it.";
+			if (!fullEverData) return "VWAP: from this " + root + " chart; no " + fullName + " data yet (is " + fr + " in your data feed?).";
+			return "VWAP: from this " + root + " chart until " + fullName + " trades this session.";
 		}
 
 		// When the daily file was made, in New York time.
@@ -1372,7 +1499,7 @@ namespace NinjaTrader.NinjaScript.Indicators
 			SharpDX.Direct2D1.Brush red = LineDx(BrokenBrush);
 			if (ShowVarisBands && ShowDdBands)
 			{
-				int last = State == State.Realtime ? Bars.Count - 1 : b.Bar;
+				int last = State == State.Realtime ? BarsArray[0].Count - 1 : b.Bar;
 				int from = Math.Max(b.CrossBar[s] >= 0 ? b.CrossBar[s] : last, ChartBars.FromIndex), to = Math.Min(last, ChartBars.ToIndex);
 				if (from <= to)
 				{
@@ -1423,12 +1550,34 @@ namespace NinjaTrader.NinjaScript.Indicators
 		private double[] LiveValues(out int f)
 		{
 			VwapSnap s = vwapSnap;
-			f = Bars.Count - 1;
+			Bars mb = BarsArray[0];     // the chart's bars (with a second series, Bars can be the other one here)
+			f = mb.Count - 1;
 			if (!LiveBands || s == null || State != State.Realtime) return null;
-			if (f != s.Bar + 1 || Bars.GetTime(f) > s.SessionEnd) return null;     // nothing forming, or it is in the next session
-			double typical = (Bars.GetHigh(f) + Bars.GetLow(f) + Bars.GetClose(f)) / 3.0;
-			double v = Math.Max(1, Bars.GetVolume(f));
-			double vwap = (s.CumPV + typical * v) / (s.CumV + v);
+			if (f != s.Bar + 1 || mb.GetTime(f) > s.SessionEnd) return null;     // nothing forming, or it is in the next session
+			double pv = s.CumPV, vv = s.CumV;
+			if (s.FromFull)
+			{
+				// The full-size bars after the last closed candle, the forming one included.
+				if (BarsArray.Length < 2) return null;
+				Bars fb = BarsArray[1];
+				try
+				{
+					for (int i = s.FullNext; i < fb.Count; i++)
+					{
+						if (fb.GetTime(i) > s.SessionEnd) break;
+						double fv = fb.GetVolume(i);
+						if (fv > 0) { pv += (fb.GetHigh(i) + fb.GetLow(i) + fb.GetClose(i)) / 3.0 * fv; vv += fv; }
+					}
+				}
+				catch (Exception) { return null; }
+			}
+			else
+			{
+				double typical = (mb.GetHigh(f) + mb.GetLow(f) + mb.GetClose(f)) / 3.0;
+				double v = Math.Max(1, mb.GetVolume(f));
+				pv += typical * v; vv += v;
+			}
+			double vwap = vv > 0 ? pv / vv : s.Vwap;
 			double[] live = new double[Values.Length];
 			for (int i = 0; i < live.Length; i++)
 			{
@@ -1694,6 +1843,7 @@ namespace NinjaTrader.NinjaScript.Indicators
 
 		[Display(Name = "VIX futures symbol (front month)", Description = "Stored only; not used in any calculation yet.", Order = 1, GroupName = "3. VARIS - Volatility reference")] public string VixSymbol { get; set; }
 		[Display(Name = "VWAP anchor", Order = 1, GroupName = "4. VARIS - Session anchor")] public PslVwapAnchor VwapAnchor { get; set; }
+		[Display(Name = "VWAP and DD from the full-size contract", Description = "On a micro chart (MGC, MNQ, MES, MYM, M2K, MCL, SIL, MBT), VWAP, the VARIS bands and the DD band centre are worked out from the full-size contract of the same month (GC, NQ, ES, YM, RTY, CL, SI, BTC), the way the trader's lines are drawn. Needs that contract in your data feed; until it has traded this session, or without its data, this chart's own VWAP and close are used. The info box says which. Changing it reloads the indicator.", Order = 2, GroupName = "4. VARIS - Session anchor")] public bool FullSizeVwap { get; set; }
 
 		[Display(Name = "Half bands (0.5 RI)", Order = 1, GroupName = "5. VARIS - Band visibility")] public bool ShowInnerBands { get; set; }
 		[Display(Name = "DD bands (1.0 RI)", Order = 2, GroupName = "5. VARIS - Band visibility")] public bool ShowDdBands { get; set; }
