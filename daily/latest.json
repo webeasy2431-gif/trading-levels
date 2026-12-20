@@ -11,7 +11,7 @@
     "olderBarsFrom": "MNQZ26.CME"
   },
   "priceSource": "Yahoo Finance MNQH27.CME daily bars (CME Micro E-mini Nasdaq-100, 03-27); days before the 2026-12-10 rollover are MNQZ26.CME + 287.75 (NinjaTrader's merge back adjusted)",
-  "generatedAt": "2026-12-19T02:56:28-05:00",
+  "generatedAt": "2026-12-20T03:12:26-05:00",
   "session": {
     "tradingDay": "2026-12-21",
     "start": "2026-12-20T18:00:00-05:00",
@@ -72,7 +72,68 @@
     "calibratedOn": 14,
     "note": "Estimate, not the trader's number. The manual value is the last one the trader showed."
   },
-  "events": [],
+  "events": [
+    {
+      "time": "2026-12-22T10:00:00-05:00",
+      "timeNY": "Tue 10:00 AM",
+      "currency": "USD",
+      "title": "CB Consumer Confidence",
+      "impact": "Medium",
+      "forecast": "101.6",
+      "previous": "103.3",
+      "inSession": false
+    },
+    {
+      "time": "2026-12-23T08:30:00-05:00",
+      "timeNY": "Wed 8:30 AM",
+      "currency": "USD",
+      "title": "Core PCE Price Index m/m",
+      "impact": "High",
+      "forecast": "0.2%",
+      "previous": "0.3%",
+      "inSession": false
+    },
+    {
+      "time": "2026-12-23T08:30:00-05:00",
+      "timeNY": "Wed 8:30 AM",
+      "currency": "USD",
+      "title": "Final GDP q/q",
+      "impact": "High",
+      "forecast": "4.3%",
+      "previous": "4.3%",
+      "inSession": false
+    },
+    {
+      "time": "2026-12-23T08:30:00-05:00",
+      "timeNY": "Wed 8:30 AM",
+      "currency": "USD",
+      "title": "Final GDP Price Index q/q",
+      "impact": "Medium",
+      "forecast": "1.9%",
+      "previous": "1.9%",
+      "inSession": false
+    },
+    {
+      "time": "2026-12-23T20:05:00-05:00",
+      "timeNY": "Wed 8:05 PM",
+      "currency": "JPY",
+      "title": "BOJ Gov Ueda Speaks",
+      "impact": "High",
+      "forecast": null,
+      "previous": null,
+      "inSession": false
+    },
+    {
+      "time": "2026-12-25T08:00:00-05:00",
+      "timeNY": "Fri 8:00 AM",
+      "currency": "USD",
+      "title": "Bank Holiday",
+      "impact": "Holiday",
+      "forecast": null,
+      "previous": null,
+      "inSession": false
+    }
+  ],
   "recap": null,
   "recapNote": "The recap and the 'why' notes are added by the daily Claude research run."
 }
