@@ -1,0 +1,141 @@
+{
+  "version": 1,
+  "market": "MNQ",
+  "contract": {
+    "name": "03-27",
+    "yahoo": "MNQH27.CME",
+    "rolledFrom": "12-26",
+    "rolloverDate": "2026-12-10",
+    "offset": 287.75,
+    "offsetDay": "2026-12-09",
+    "olderBarsFrom": "MNQ=F"
+  },
+  "priceSource": "Yahoo Finance MNQH27.CME daily bars (CME Micro E-mini Nasdaq-100, 03-27); days before the 2026-12-10 rollover are MNQ=F + 287.75 (NinjaTrader's merge back adjusted)",
+  "generatedAt": "2026-12-22T18:31:27-05:00",
+  "session": {
+    "tradingDay": "2026-12-23",
+    "start": "2026-12-22T18:00:00-05:00",
+    "end": "2026-12-23T17:00:00-05:00"
+  },
+  "levels": [
+    {
+      "price": 27934.25,
+      "label": "PD High",
+      "kind": "resistance",
+      "why": "Previous trading day's high (Tue 22 Dec)."
+    },
+    {
+      "price": 27880.25,
+      "label": "PD Low",
+      "kind": "support",
+      "why": "Previous trading day's low (Tue 22 Dec)."
+    },
+    {
+      "price": 27892.0,
+      "label": "PD Close",
+      "kind": "reference",
+      "why": "Previous trading day's settlement price, Yahoo's daily close (Tue 22 Dec). A chart's last trade at 5 PM can differ."
+    },
+    {
+      "price": 28153.5,
+      "label": "Prev Week High",
+      "kind": "resistance",
+      "why": "High of the week of Mon 14 Dec."
+    },
+    {
+      "price": 25812.25,
+      "label": "Prev Week Low",
+      "kind": "support",
+      "why": "Low of the week of Mon 14 Dec."
+    },
+    {
+      "price": 28342.5,
+      "label": "Week High",
+      "kind": "resistance",
+      "why": "High of this week so far."
+    },
+    {
+      "price": 27880.25,
+      "label": "Week Low",
+      "kind": "support",
+      "why": "Low of this week so far."
+    },
+    {
+      "price": 29258.5,
+      "label": "Prev Month High",
+      "kind": "resistance",
+      "why": "High of November 2026."
+    },
+    {
+      "price": 25263.75,
+      "label": "Prev Month Low",
+      "kind": "support",
+      "why": "Low of November 2026."
+    }
+  ],
+  "atr14": 753.71,
+  "riskInterval": {
+    "product": "NQ / MNQ",
+    "manual": 302.25,
+    "manualDate": "2026-12-23",
+    "estimate": 223.75,
+    "method": "price x stdev(20 daily log returns) x calibration factor",
+    "factor": 0.4297,
+    "calibratedOn": 17,
+    "note": "Estimate, not the trader's number. The manual value is the last one the trader showed."
+  },
+  "events": [
+    {
+      "time": "2026-12-23T08:30:00-05:00",
+      "timeNY": "Wed 8:30 AM",
+      "currency": "USD",
+      "title": "Core PCE Price Index m/m",
+      "impact": "High",
+      "forecast": "0.2%",
+      "previous": "0.3%",
+      "inSession": true
+    },
+    {
+      "time": "2026-12-23T08:30:00-05:00",
+      "timeNY": "Wed 8:30 AM",
+      "currency": "USD",
+      "title": "Final GDP q/q",
+      "impact": "High",
+      "forecast": "4.3%",
+      "previous": "4.3%",
+      "inSession": true
+    },
+    {
+      "time": "2026-12-23T08:30:00-05:00",
+      "timeNY": "Wed 8:30 AM",
+      "currency": "USD",
+      "title": "Final GDP Price Index q/q",
+      "impact": "Medium",
+      "forecast": "1.9%",
+      "previous": "1.9%",
+      "inSession": true
+    },
+    {
+      "time": "2026-12-23T20:05:00-05:00",
+      "timeNY": "Wed 8:05 PM",
+      "currency": "JPY",
+      "title": "BOJ Gov Ueda Speaks",
+      "impact": "High",
+      "forecast": null,
+      "previous": null,
+      "inSession": false
+    },
+    {
+      "time": "2026-12-25T08:00:00-05:00",
+      "timeNY": "Fri 8:00 AM",
+      "currency": "USD",
+      "title": "Bank Holiday",
+      "impact": "Holiday",
+      "forecast": null,
+      "previous": null,
+      "inSession": false
+    }
+  ],
+  "recap": null,
+  "recapNote": "The recap and the 'why' notes are added by the daily Claude research run."
+}
