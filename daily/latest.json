@@ -8,10 +8,10 @@
     "rolloverDate": "2026-12-10",
     "offset": 287.75,
     "offsetDay": "2026-12-09",
-    "olderBarsFrom": "MNQZ26.CME"
+    "olderBarsFrom": "MNQ=F"
   },
-  "priceSource": "Yahoo Finance MNQH27.CME daily bars (CME Micro E-mini Nasdaq-100, 03-27); days before the 2026-12-10 rollover are MNQZ26.CME + 287.75 (NinjaTrader's merge back adjusted)",
-  "generatedAt": "2026-12-21T18:10:14-05:00",
+  "priceSource": "Yahoo Finance MNQH27.CME daily bars (CME Micro E-mini Nasdaq-100, 03-27); days before the 2026-12-10 rollover are MNQ=F + 287.75 (NinjaTrader's merge back adjusted)",
+  "generatedAt": "2026-12-21T22:21:48-05:00",
   "session": {
     "tradingDay": "2026-12-22",
     "start": "2026-12-21T18:00:00-05:00",
@@ -19,19 +19,19 @@
   },
   "levels": [
     {
-      "price": 28175.0,
+      "price": 28342.5,
       "label": "PD High",
       "kind": "resistance",
       "why": "Previous trading day's high (Mon 21 Dec)."
     },
     {
-      "price": 28157.75,
+      "price": 27970.5,
       "label": "PD Low",
       "kind": "support",
       "why": "Previous trading day's low (Mon 21 Dec)."
     },
     {
-      "price": 28160.25,
+      "price": 28177.5,
       "label": "PD Close",
       "kind": "reference",
       "why": "Previous trading day's settlement price, Yahoo's daily close (Mon 21 Dec). A chart's last trade at 5 PM can differ."
@@ -49,13 +49,13 @@
       "why": "Low of the week of Mon 14 Dec."
     },
     {
-      "price": 28175.0,
+      "price": 28342.5,
       "label": "Week High",
       "kind": "resistance",
       "why": "High of this week so far."
     },
     {
-      "price": 28157.75,
+      "price": 27970.5,
       "label": "Week Low",
       "kind": "support",
       "why": "Low of this week so far."
@@ -73,12 +73,12 @@
       "why": "Low of November 2026."
     }
   ],
-  "atr14": 733.3,
+  "atr14": 755.82,
   "riskInterval": {
     "product": "NQ / MNQ",
     "manual": 302.75,
     "manualDate": "2026-12-22",
-    "estimate": 279.0,
+    "estimate": 279.25,
     "method": "price x stdev(20 daily log returns) x calibration factor",
     "factor": 0.4289,
     "calibratedOn": 16,
