@@ -1,5 +1,5 @@
 {
- "generatedAt": "2026-12-24T00:00:02Z",
+ "generatedAt": "2026-12-24T01:54:35Z",
  "source": "Yahoo Finance: QQQ 1-minute and daily bars, NQ futures 1-minute bars",
  "method": "Volume levels: QQQ 1-minute volume spread over each minute's range, smoothed +/-10 cents, peaks 40 cents apart, for the previous session, each earlier session in the data, today so far and the last 5 sessions together; 'untested' = QQQ has not traded at the level in regular hours since. Futures price = QQQ price x the median ratio of contract to QQQ closes in the latest session; QQQ Close and Open use the median over that session's last or first 10 minutes.",
  "previousSession": "2026-12-23",
@@ -48,10 +48,10 @@
    "minutes": 390,
    "badVolumeMinutes": 6,
    "volumeUsed": 31351702,
-   "dailyVolume": null,
-   "volumeLevels": false,
-   "officialOpen": null,
-   "officialClose": null
+   "dailyVolume": 38047300,
+   "volumeLevels": true,
+   "officialOpen": 670.2,
+   "officialClose": 669.19
   },
   {
    "date": "2026-12-23",
@@ -60,10 +60,10 @@
    "minutes": 390,
    "badVolumeMinutes": 8,
    "volumeUsed": 25599059,
-   "dailyVolume": 30039782,
-   "volumeLevels": true,
-   "officialOpen": 667.98,
-   "officialClose": 677.26
+   "dailyVolume": null,
+   "volumeLevels": false,
+   "officialOpen": null,
+   "officialClose": null
   }
  ],
  "contracts": [
@@ -128,109 +128,87 @@
  ],
  "levels": [
   {
-   "label": "QQQ Close Wed",
-   "kind": "close",
-   "group": "openclose",
-   "session": "2026-12-23",
-   "qqq": 677.26,
-   "prices": {
-    "2027-03": 28146.0,
-    "2027-06": 28470.5
-   }
-  },
-  {
-   "label": "QQQ Open Wed",
-   "kind": "open",
-   "group": "openclose",
-   "session": "2026-12-23",
-   "qqq": 667.98,
-   "prices": {
-    "2027-03": 27766.5,
-    "2027-06": 28085.0
-   }
-  },
-  {
-   "label": "QQQ POC Wed",
+   "label": "QQQ POC Tue",
    "kind": "poc",
-   "group": "previous",
-   "session": "2026-12-23",
+   "group": "earlier",
+   "session": "2026-12-22",
    "rank": 1,
-   "share": 0.0532,
-   "qqq": 674.83,
-   "untested": true,
+   "share": 0.0856,
+   "qqq": 668.25,
+   "untested": false,
    "prices": {
-    "2027-03": 28047.75,
-    "2027-06": 28374.75
+    "2027-03": 27774.25,
+    "2027-06": 28098.25
    }
   },
   {
-   "label": "QQQ HVN Wed",
+   "label": "QQQ HVN Tue",
    "kind": "hvn",
-   "group": "previous",
-   "session": "2026-12-23",
+   "group": "earlier",
+   "session": "2026-12-22",
    "rank": 2,
-   "share": 0.0485,
-   "qqq": 671.82,
-   "untested": true,
+   "share": 0.0614,
+   "qqq": 667.52,
+   "untested": false,
    "prices": {
-    "2027-03": 27922.75,
-    "2027-06": 28248.25
+    "2027-03": 27744.0,
+    "2027-06": 28067.5
    }
   },
   {
-   "label": "QQQ HVN Wed",
+   "label": "QQQ HVN Tue",
    "kind": "hvn",
-   "group": "previous",
-   "session": "2026-12-23",
+   "group": "earlier",
+   "session": "2026-12-22",
    "rank": 3,
-   "share": 0.045,
-   "qqq": 672.48,
-   "untested": true,
+   "share": 0.0531,
+   "qqq": 666.84,
+   "untested": false,
    "prices": {
-    "2027-03": 27950.0,
-    "2027-06": 28276.0
+    "2027-03": 27715.75,
+    "2027-06": 28039.0
    }
   },
   {
-   "label": "QQQ HVN Wed",
+   "label": "QQQ HVN Tue",
    "kind": "hvn",
-   "group": "previous",
-   "session": "2026-12-23",
+   "group": "earlier",
+   "session": "2026-12-22",
    "rank": 4,
-   "share": 0.0449,
-   "qqq": 671.17,
-   "untested": true,
-   "prices": {
-    "2027-03": 27895.75,
-    "2027-06": 28221.0
-   }
-  },
-  {
-   "label": "QQQ HVN Wed",
-   "kind": "hvn",
-   "group": "previous",
-   "session": "2026-12-23",
-   "rank": 5,
    "share": 0.0441,
-   "qqq": 675.77,
-   "untested": true,
+   "qqq": 666.44,
+   "untested": false,
    "prices": {
-    "2027-03": 28086.75,
-    "2027-06": 28414.25
+    "2027-03": 27699.0,
+    "2027-06": 28022.0
    }
   },
   {
-   "label": "QQQ HVN Wed",
+   "label": "QQQ HVN Tue",
    "kind": "hvn",
-   "group": "previous",
-   "session": "2026-12-23",
+   "group": "earlier",
+   "session": "2026-12-22",
+   "rank": 5,
+   "share": 0.0399,
+   "qqq": 669.0,
+   "untested": false,
+   "prices": {
+    "2027-03": 27805.5,
+    "2027-06": 28129.75
+   }
+  },
+  {
+   "label": "QQQ HVN Tue",
+   "kind": "hvn",
+   "group": "earlier",
+   "session": "2026-12-22",
    "rank": 6,
-   "share": 0.0336,
-   "qqq": 674.31,
+   "share": 0.0356,
+   "qqq": 665.49,
    "untested": true,
    "prices": {
-    "2027-03": 28026.25,
-    "2027-06": 28353.0
+    "2027-03": 27659.5,
+    "2027-06": 27982.0
    }
   },
   {
