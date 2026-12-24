@@ -11,30 +11,30 @@
     "olderBarsFrom": "MNQ=F"
   },
   "priceSource": "Yahoo Finance MNQH27.CME daily bars (CME Micro E-mini Nasdaq-100, 03-27); days before the 2026-12-10 rollover are MNQ=F + 287.75 (NinjaTrader's merge back adjusted)",
-  "generatedAt": "2026-12-22T21:29:12-05:00",
+  "generatedAt": "2026-12-23T21:42:30-05:00",
   "session": {
-    "tradingDay": "2026-12-23",
-    "start": "2026-12-22T18:00:00-05:00",
-    "end": "2026-12-23T17:00:00-05:00"
+    "tradingDay": "2026-12-24",
+    "start": "2026-12-23T18:00:00-05:00",
+    "end": "2026-12-24T17:00:00-05:00"
   },
   "levels": [
     {
-      "price": 28283.0,
+      "price": 28203.75,
       "label": "PD High",
       "kind": "resistance",
-      "why": "Previous trading day's high (Tue 22 Dec)."
+      "why": "Previous trading day's high (Wed 23 Dec)."
     },
     {
-      "price": 27577.75,
+      "price": 27585.25,
       "label": "PD Low",
       "kind": "support",
-      "why": "Previous trading day's low (Tue 22 Dec)."
+      "why": "Previous trading day's low (Wed 23 Dec)."
     },
     {
-      "price": 27814.5,
+      "price": 28142.5,
       "label": "PD Close",
       "kind": "reference",
-      "why": "Previous trading day's settlement price, Yahoo's daily close (Tue 22 Dec). A chart's last trade at 5 PM can differ."
+      "why": "Previous trading day's settlement price, Yahoo's daily close (Wed 23 Dec). A chart's last trade at 5 PM can differ."
     },
     {
       "price": 28153.5,
@@ -73,48 +73,18 @@
       "why": "Low of November 2026."
     }
   ],
-  "atr14": 782.86,
+  "atr14": 771.27,
   "riskInterval": {
     "product": "NQ / MNQ",
     "manual": 302.25,
     "manualDate": "2026-12-23",
-    "estimate": 224.5,
+    "estimate": 220.25,
     "method": "price x stdev(20 daily log returns) x calibration factor",
     "factor": 0.4297,
     "calibratedOn": 17,
     "note": "Estimate, not the trader's number. The manual value is the last one the trader showed."
   },
   "events": [
-    {
-      "time": "2026-12-23T08:30:00-05:00",
-      "timeNY": "Wed 8:30 AM",
-      "currency": "USD",
-      "title": "Core PCE Price Index m/m",
-      "impact": "High",
-      "forecast": "0.2%",
-      "previous": "0.3%",
-      "inSession": true
-    },
-    {
-      "time": "2026-12-23T08:30:00-05:00",
-      "timeNY": "Wed 8:30 AM",
-      "currency": "USD",
-      "title": "Final GDP q/q",
-      "impact": "High",
-      "forecast": "4.3%",
-      "previous": "4.3%",
-      "inSession": true
-    },
-    {
-      "time": "2026-12-23T08:30:00-05:00",
-      "timeNY": "Wed 8:30 AM",
-      "currency": "USD",
-      "title": "Final GDP Price Index q/q",
-      "impact": "Medium",
-      "forecast": "1.9%",
-      "previous": "1.9%",
-      "inSession": true
-    },
     {
       "time": "2026-12-23T20:05:00-05:00",
       "timeNY": "Wed 8:05 PM",
@@ -123,7 +93,7 @@
       "impact": "High",
       "forecast": null,
       "previous": null,
-      "inSession": false
+      "inSession": true
     },
     {
       "time": "2026-12-25T08:00:00-05:00",
