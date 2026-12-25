@@ -11,30 +11,30 @@
     "olderBarsFrom": "MNQ=F"
   },
   "priceSource": "Yahoo Finance MNQH27.CME daily bars (CME Micro E-mini Nasdaq-100, 03-27); days before the 2026-12-10 rollover are MNQ=F + 287.75 (NinjaTrader's merge back adjusted)",
-  "generatedAt": "2026-12-24T03:53:18-05:00",
+  "generatedAt": "2026-12-24T21:38:02-05:00",
   "session": {
-    "tradingDay": "2026-12-24",
-    "start": "2026-12-23T18:00:00-05:00",
-    "end": "2026-12-24T17:00:00-05:00"
+    "tradingDay": "2026-12-25",
+    "start": "2026-12-24T18:00:00-05:00",
+    "end": "2026-12-25T17:00:00-05:00"
   },
   "levels": [
     {
-      "price": 28203.75,
+      "price": 28390.0,
       "label": "PD High",
       "kind": "resistance",
-      "why": "Previous trading day's high (Wed 23 Dec)."
+      "why": "Previous trading day's high (Thu 24 Dec)."
     },
     {
-      "price": 27585.25,
+      "price": 28057.25,
       "label": "PD Low",
       "kind": "support",
-      "why": "Previous trading day's low (Wed 23 Dec)."
+      "why": "Previous trading day's low (Thu 24 Dec)."
     },
     {
-      "price": 28142.5,
+      "price": 28272.5,
       "label": "PD Close",
       "kind": "reference",
-      "why": "Previous trading day's settlement price, Yahoo's daily close (Wed 23 Dec). A chart's last trade at 5 PM can differ."
+      "why": "Previous trading day's settlement price, Yahoo's daily close (Thu 24 Dec). A chart's last trade at 5 PM can differ."
     },
     {
       "price": 28153.5,
@@ -49,7 +49,7 @@
       "why": "Low of the week of Mon 14 Dec."
     },
     {
-      "price": 28342.5,
+      "price": 28390.0,
       "label": "Week High",
       "kind": "resistance",
       "why": "High of this week so far."
@@ -73,28 +73,18 @@
       "why": "Low of November 2026."
     }
   ],
-  "atr14": 771.27,
+  "atr14": 729.41,
   "riskInterval": {
     "product": "NQ / MNQ",
     "manual": 299.75,
     "manualDate": "2026-12-24",
-    "estimate": 220.75,
+    "estimate": 220.25,
     "method": "price x stdev(20 daily log returns) x calibration factor",
     "factor": 0.4305,
     "calibratedOn": 18,
     "note": "Estimate, not the trader's number. The manual value is the last one the trader showed."
   },
   "events": [
-    {
-      "time": "2026-12-23T22:44:00-05:00",
-      "timeNY": "Wed 10:44 PM",
-      "currency": "JPY",
-      "title": "BOJ Gov Ueda Speaks",
-      "impact": "High",
-      "forecast": null,
-      "previous": null,
-      "inSession": true
-    },
     {
       "time": "2026-12-25T08:00:00-05:00",
       "timeNY": "Fri 8:00 AM",
@@ -103,7 +93,7 @@
       "impact": "Holiday",
       "forecast": null,
       "previous": null,
-      "inSession": false
+      "inSession": true
     }
   ],
   "recap": null,
