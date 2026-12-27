@@ -11,7 +11,7 @@
     "olderBarsFrom": "MNQ=F"
   },
   "priceSource": "Yahoo Finance MNQH27.CME daily bars (CME Micro E-mini Nasdaq-100, 03-27); days before the 2026-12-10 rollover are MNQ=F + 287.75 (NinjaTrader's merge back adjusted)",
-  "generatedAt": "2026-12-25T21:22:56-05:00",
+  "generatedAt": "2026-12-27T03:50:40-05:00",
   "session": {
     "tradingDay": "2026-12-28",
     "start": "2026-12-27T18:00:00-05:00",
@@ -31,7 +31,7 @@
       "why": "Previous trading day's low (Thu 24 Dec)."
     },
     {
-      "price": 28272.5,
+      "price": 28247.25,
       "label": "PD Close",
       "kind": "reference",
       "why": "Previous trading day's settlement price, Yahoo's daily close (Thu 24 Dec). A chart's last trade at 5 PM can differ."
@@ -66,13 +66,34 @@
     "product": "NQ / MNQ",
     "manual": 299.75,
     "manualDate": "2026-12-24",
-    "estimate": 220.25,
+    "estimate": 220.0,
     "method": "price x stdev(20 daily log returns) x calibration factor",
     "factor": 0.4305,
     "calibratedOn": 18,
     "note": "Estimate, not the trader's number. The manual value is the last one the trader showed."
   },
-  "events": [],
+  "events": [
+    {
+      "time": "2026-12-30T14:00:00-05:00",
+      "timeNY": "Wed 2:00 PM",
+      "currency": "USD",
+      "title": "FOMC Meeting Minutes",
+      "impact": "High",
+      "forecast": null,
+      "previous": null,
+      "inSession": false
+    },
+    {
+      "time": "2027-01-01T08:00:00-05:00",
+      "timeNY": "Fri 8:00 AM",
+      "currency": "USD",
+      "title": "Bank Holiday",
+      "impact": "Holiday",
+      "forecast": null,
+      "previous": null,
+      "inSession": false
+    }
+  ],
   "recap": null,
   "recapNote": "The recap and the 'why' notes are added by the daily Claude research run."
 }
