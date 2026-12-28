@@ -11,30 +11,30 @@
     "olderBarsFrom": "MNQ=F"
   },
   "priceSource": "Yahoo Finance MNQH27.CME daily bars (CME Micro E-mini Nasdaq-100, 03-27); days before the 2026-12-10 rollover are MNQ=F + 287.75 (NinjaTrader's merge back adjusted)",
-  "generatedAt": "2026-12-28T04:06:14-05:00",
+  "generatedAt": "2026-12-28T18:52:56-05:00",
   "session": {
-    "tradingDay": "2026-12-28",
-    "start": "2026-12-27T18:00:00-05:00",
-    "end": "2026-12-28T17:00:00-05:00"
+    "tradingDay": "2026-12-29",
+    "start": "2026-12-28T18:00:00-05:00",
+    "end": "2026-12-29T17:00:00-05:00"
   },
   "levels": [
     {
-      "price": 28390.25,
+      "price": 28234.75,
       "label": "PD High",
       "kind": "resistance",
-      "why": "Previous trading day's high (Thu 24 Dec)."
+      "why": "Previous trading day's high (Mon 28 Dec)."
     },
     {
-      "price": 28057.25,
+      "price": 28158.0,
       "label": "PD Low",
       "kind": "support",
-      "why": "Previous trading day's low (Thu 24 Dec)."
+      "why": "Previous trading day's low (Mon 28 Dec)."
     },
     {
-      "price": 28272.5,
+      "price": 28219.0,
       "label": "PD Close",
       "kind": "reference",
-      "why": "Previous trading day's settlement price, Yahoo's daily close (Thu 24 Dec). A chart's last trade at 5 PM can differ."
+      "why": "Previous trading day's settlement price, Yahoo's daily close (Mon 28 Dec). A chart's last trade at 5 PM can differ."
     },
     {
       "price": 28390.25,
@@ -49,6 +49,18 @@
       "why": "Low of the week of Mon 21 Dec."
     },
     {
+      "price": 28234.75,
+      "label": "Week High",
+      "kind": "resistance",
+      "why": "High of this week so far."
+    },
+    {
+      "price": 28158.0,
+      "label": "Week Low",
+      "kind": "support",
+      "why": "Low of this week so far."
+    },
+    {
       "price": 29258.5,
       "label": "Prev Month High",
       "kind": "resistance",
@@ -61,15 +73,15 @@
       "why": "Low of November 2026."
     }
   ],
-  "atr14": 729.43,
+  "atr14": 684.38,
   "riskInterval": {
     "product": "NQ / MNQ",
-    "manual": 301.0,
-    "manualDate": "2026-12-28",
-    "estimate": 220.5,
+    "manual": 301.25,
+    "manualDate": "2026-12-29",
+    "estimate": 212.0,
     "method": "price x stdev(20 daily log returns) x calibration factor",
-    "factor": 0.4313,
-    "calibratedOn": 19,
+    "factor": 0.4318,
+    "calibratedOn": 20,
     "note": "Estimate, not the trader's number. The manual value is the last one the trader showed."
   },
   "events": [
