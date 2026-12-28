@@ -193,6 +193,12 @@ namespace NinjaTrader.NinjaScript.Indicators
 		}
 		private volatile BreakSnap breakSnap;
 
+		// NinjaTrader switches an indicator off, taking everything it drew with it, when an error gets out of its code.
+		// So errors are caught, written to the Log tab once each, and shown in the info box until the next clean pass.
+		private readonly object drawSync = new object();             // one pass at a time: candle closes, the file timer, the toolbar list
+		private readonly HashSet<string> problemsLogged = new HashSet<string>();
+		private string problemNow;
+
 		private NinjaTrader.Gui.Chart.Chart chartWindow;
 		private System.Windows.Controls.Button menuButton;   // "PropSim" toolbar button with the show / hide list
 		#endregion
@@ -208,7 +214,7 @@ namespace NinjaTrader.NinjaScript.Indicators
 				DisplayInDataBox = true;
 				DrawOnPricePanel = true;
 				PaintPriceMarkers = true;
-				IsSuspendedWhileInactive = true;
+				IsSuspendedWhileInactive = false;   // keep working on hidden tabs and minimized charts: alerts need it, and nothing has to catch up later
 				MaximumBarsLookBack = MaximumBarsLookBack.Infinite;
 
 				// 1. Features
@@ -282,6 +288,7 @@ namespace NinjaTrader.NinjaScript.Indicators
 			}
 			else if (State == State.Configure)
 			{
+				IsSuspendedWhileInactive = false;   // also for charts saved with an older version
 				// The full-size contract of this chart's month as 1-minute bars, for VWAP and the DD centre.
 				fullName = null;
 				string fr = FullSizeVwap && Instrument != null ? PslFullSizeVwap.RootFor(Instrument.MasterInstrument.Name) : null;
@@ -473,6 +480,46 @@ namespace NinjaTrader.NinjaScript.Indicators
 		protected override void OnBarUpdate()
 		{
 			if (BarsInProgress != 0) return;     // the full-size series is read from here, bar by bar (FullAdvance)
+			// The waits are limited, so two passes can never hold each other up for good.
+			bool mine = false;
+			try
+			{
+				Monitor.TryEnter(drawSync, 2000, ref mine);
+				problemNow = null;
+				Part("candle update", UpdateBar);
+				// Only draw once the chart has caught up; earlier candles only update the numbers.
+				if (mine && CurrentBar >= 1 && (State == State.Realtime || CurrentBar >= Count - 2)) DrawPass();
+			}
+			finally { if (mine) Monitor.Exit(drawSync); }
+		}
+
+		// Run one part of the work. An error in it is reported and the rest carries on.
+		private bool Part(string what, Action work)
+		{
+			try { work(); return true; }
+			catch (Exception e) { Problem(what, e); return false; }
+		}
+
+		private void Problem(string what, Exception e)
+		{
+			string msg = what + ": " + e.GetType().Name + ": " + e.Message;
+			if (problemNow == null) problemNow = msg;
+			if (problemsLogged.Count >= 20 || !problemsLogged.Add(msg)) return;
+			try { Log("PropSim Levels (" + (Instrument != null ? Instrument.FullName : "?") + ") carried on after an error in " + msg + " " + e.StackTrace, LogLevel.Warning); }
+			catch (Exception) { }
+		}
+
+		private void DrawPass()
+		{
+			// Something went wrong part way: also remember what this pass did draw, so the next clean pass can remove it.
+			if (!Part("drawing", DrawAll)) drawnPrev.UnionWith(drawnNow);
+			if (problemNow != null)
+				recapText = Wrap("PropSim Levels hit an error and carried on; some lines may be missing until the next candle. Details: Control Center, Log tab. (" + problemNow + ")", 70)
+					+ (string.IsNullOrEmpty(recapText) ? "" : Environment.NewLine + recapText);
+		}
+
+		private void UpdateBar()
+		{
 			ReadPastedRi();
 			if (CurrentBar < 1) return;
 			DateTime ny = ToZone(Time[0], nyTz);
@@ -506,8 +553,6 @@ namespace NinjaTrader.NinjaScript.Indicators
 			UpdateSwings();
 
 			lastNy = ny;
-			bool drawTime = State == State.Realtime || CurrentBar >= Count - 2;
-			if (drawTime) DrawAll();
 		}
 
 		private void RollDay(DateTime td, DateTime ny)
@@ -883,39 +928,14 @@ namespace NinjaTrader.NinjaScript.Indicators
 				Level("R2", "R2", p + (prevHigh - prevLow), FibBrush, DashStyleHelper.Dot, start, null);
 				Level("S2", "S2", p - (prevHigh - prevLow), FibBrush, DashStyleHelper.Dot, start, null);
 			}
-			if (ShowGaps) DrawGaps();
+			if (ShowGaps) Part("gaps", DrawGaps);
 
-			// VARIS zones and labels. The shaded zone is VWAP +/- 0.5 to 1 RI; the DD lines can be flat.
-			if (ShowVarisBands && vwapActive && vwapStartBar >= 0 && zoneUp.IsValidDataPoint(0))
-			{
-				int ago = Math.Max(1, CurrentBar - vwapStartBar);
-				if (ShowZoneShading && ShowInnerBands && ShowDdBands && CurrentBar - vwapStartBar >= 1)
-				{
-					Draw.Region(this, "PSL_ZU", ago, 0, Values[1], zoneUp, Brushes.Transparent, ZoneBrush, 15);
-					Draw.Region(this, "PSL_ZL", ago, 0, Values[2], zoneDn, Brushes.Transparent, ZoneBrush, 15);
-					Track("PSL_ZU"); Track("PSL_ZL");
-				}
-			}
-			if (ShowVarisBands && vwapActive && vwapStartBar >= 0 && Values[3].IsValidDataPoint(0))
-			{
-				if (ShowBandLabels && ShowDdBands)
-				{
-					BreakSnap bs = WarnLevelsBroken ? breakSnap : null;
-					bool upBroken = bs != null && bs.WarnBar[0] >= 0, dnBroken = bs != null && bs.WarnBar[1] >= 0;
-					AddMovingLabel(new LabelSlot { Labels = upBroken ? "DD Band BROKEN" : "DD Band", Price = Values[3][0], Brush = upBroken ? BrokenBrush : origPlotBrushes != null ? origPlotBrushes[3] : Plots[3].Brush, StartBar = vwapStartBar, Plot = 3 });
-					AddMovingLabel(new LabelSlot { Labels = dnBroken ? "DD Band BROKEN" : "DD Band", Price = Values[4][0], Brush = dnBroken ? BrokenBrush : origPlotBrushes != null ? origPlotBrushes[4] : Plots[4].Brush, StartBar = vwapStartBar, Plot = 4 });
-				}
-				if (ShowDdBands)
-				{
-					alertables.Add(new Lvl { Key = "DDU", Label = "DD Band upper", Price = Values[3][0] });
-					alertables.Add(new Lvl { Key = "DDL", Label = "DD Band lower", Price = Values[4][0] });
-				}
-			}
-			ApplyPlotVisibility();
+			Part("VARIS", () => DrawVaris(alertables));
+			Part("plot colours", ApplyPlotVisibility);
 
-			if (ShowSupportResistance) DrawSupportResistance();
-			if (ShowTrendlines) DrawTrendlines();
-			if (ShowFib && dayHigh > dayLow) DrawFib(start);
+			if (ShowSupportResistance) Part("support / resistance", DrawSupportResistance);
+			if (ShowTrendlines) Part("trendlines", DrawTrendlines);
+			if (ShowFib && dayHigh > dayLow) Part("fib", () => DrawFib(start));
 
 			// Daily file levels (NQ / MNQ prices; skip the ones the chart computes itself).
 			if (ShowFileLevels && f != null && FileFitsInstrument() && f.TradingDay == curDay.ToString("yyyy-MM-dd"))
@@ -948,14 +968,45 @@ namespace NinjaTrader.NinjaScript.Indicators
 				}
 			}
 
-			if (ShowNews && f != null) DrawNews(f);
-			if (ShowRecap) DrawRecap(f); else recapText = null;
-			if (EnableAlerts && State == State.Realtime) CheckAlerts(alertables);
+			if (ShowNews && f != null) Part("news", () => DrawNews(f));
+			if (!ShowRecap) recapText = null;
+			else if (!Part("info box", () => DrawRecap(f))) recapText = null;
+			if (EnableAlerts && State == State.Realtime) Part("alerts", () => CheckAlerts(alertables));
 
 			// Remove whatever was drawn last time but not now (features switched off, levels gone).
 			foreach (string tag in drawnPrev) if (!drawnNow.Contains(tag)) RemoveDrawObject(tag);
 			drawnPrev = drawnNow;
 			renderLabels = labelOrder;
+		}
+
+		private void DrawVaris(List<Lvl> alertables)
+		{
+			// VARIS zones and labels. The shaded zone is VWAP +/- 0.5 to 1 RI; the DD lines can be flat.
+			if (ShowVarisBands && vwapActive && vwapStartBar >= 0 && zoneUp.IsValidDataPoint(0))
+			{
+				int ago = Math.Max(1, CurrentBar - vwapStartBar);
+				if (ShowZoneShading && ShowInnerBands && ShowDdBands && CurrentBar - vwapStartBar >= 1)
+				{
+					Draw.Region(this, "PSL_ZU", ago, 0, Values[1], zoneUp, Brushes.Transparent, ZoneBrush, 15);
+					Draw.Region(this, "PSL_ZL", ago, 0, Values[2], zoneDn, Brushes.Transparent, ZoneBrush, 15);
+					Track("PSL_ZU"); Track("PSL_ZL");
+				}
+			}
+			if (ShowVarisBands && vwapActive && vwapStartBar >= 0 && Values[3].IsValidDataPoint(0))
+			{
+				if (ShowBandLabels && ShowDdBands)
+				{
+					BreakSnap bs = WarnLevelsBroken ? breakSnap : null;
+					bool upBroken = bs != null && bs.WarnBar[0] >= 0, dnBroken = bs != null && bs.WarnBar[1] >= 0;
+					AddMovingLabel(new LabelSlot { Labels = upBroken ? "DD Band BROKEN" : "DD Band", Price = Values[3][0], Brush = upBroken ? BrokenBrush : origPlotBrushes != null ? origPlotBrushes[3] : Plots[3].Brush, StartBar = vwapStartBar, Plot = 3 });
+					AddMovingLabel(new LabelSlot { Labels = dnBroken ? "DD Band BROKEN" : "DD Band", Price = Values[4][0], Brush = dnBroken ? BrokenBrush : origPlotBrushes != null ? origPlotBrushes[4] : Plots[4].Brush, StartBar = vwapStartBar, Plot = 4 });
+				}
+				if (ShowDdBands)
+				{
+					alertables.Add(new Lvl { Key = "DDU", Label = "DD Band upper", Price = Values[3][0] });
+					alertables.Add(new Lvl { Key = "DDL", Label = "DD Band lower", Price = Values[4][0] });
+				}
+			}
 		}
 
 		// 6 PM open, this week's and earlier weeks' opening gaps (NWOG), and today's and earlier days' (NDOG).
@@ -1367,7 +1418,17 @@ namespace NinjaTrader.NinjaScript.Indicators
 			try
 			{
 				if (State == State.Realtime)
-					TriggerCustomEvent(o => { if (CurrentBar > 0) DrawAll(); ForceRefresh(); }, null);
+					TriggerCustomEvent(o =>
+					{
+						bool mine = false;
+						try
+						{
+							Monitor.TryEnter(drawSync, 500, ref mine);
+							if (mine) { problemNow = null; if (State == State.Realtime && CurrentBar >= 1) DrawPass(); }
+						}
+						finally { if (mine) Monitor.Exit(drawSync); }
+						ForceRefresh();
+					}, 0, null);     // 0: lined up with the chart's own candles, not the full-size contract's 1-minute bars
 			}
 			catch (Exception e) { Print("PropSim Levels: redraw failed: " + e.Message); }
 		}

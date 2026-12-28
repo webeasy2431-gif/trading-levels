@@ -152,6 +152,7 @@ namespace NinjaTrader.Core
 namespace NinjaTrader.Cbi
 {
 	public enum Priority { Low, Medium, High }
+	public enum LogLevel { Information, Warning, Error, Alert }
 	public class MasterInstrument
 	{
 		public string Name; public double TickSize = 0.25, PointValue = 2;
@@ -236,7 +237,8 @@ namespace NinjaTrader.Data
 		public int Count { get { return Times.Count; } }
 		public DateTime GetTime(int i) { return Times[i]; }
 		public double GetOpen(int i) { return Opens[i]; }
-		public double GetHigh(int i) { return Highs[i]; }
+		public Func<int, bool> Fail;     // test hook: an error when this bar's high is read
+		public double GetHigh(int i) { if (Fail != null && Fail(i)) throw new InvalidOperationException("test error reading bar " + i); return Highs[i]; }
 		public double GetLow(int i) { return Lows[i]; }
 		public double GetClose(int i) { return Closes[i]; }
 		public long GetVolume(int i) { return Volumes[i]; }
@@ -297,20 +299,29 @@ namespace NinjaTrader.NinjaScript.DrawingTools
 	public static class Draw
 	{
 		public static List<string> Calls = new List<string>();
+		// Test hooks: an error for the tags Fail picks; every start position, by tag. A start outside the chart's candles is an error.
+		public static Func<string, bool> Fail;
+		public static Dictionary<string, int> Start = new Dictionary<string, int>();
+		private static void Check(NinjaTrader.NinjaScript.Indicators.Indicator o, string tag, int startBarsAgo)
+		{
+			if (Fail != null && Fail(tag)) throw new InvalidOperationException("test error in " + tag);
+			if (startBarsAgo < 0 || startBarsAgo > o.CurrentBars[0]) throw new ArgumentOutOfRangeException("startBarsAgo", startBarsAgo + " outside 0 to " + o.CurrentBars[0]);
+			lock (Start) Start[tag] = startBarsAgo;
+		}
 		public static Ray Ray(NinjaTrader.NinjaScript.Indicators.Indicator o, string tag, bool autoScale, int startBarsAgo, double startY, int endBarsAgo, double endY, System.Windows.Media.Brush b, NinjaTrader.Gui.DashStyleHelper d, int w)
-		{ Calls.Add("ray " + tag); return new Ray { Tag = tag }; }
+		{ Check(o, tag, startBarsAgo); lock (Calls) Calls.Add("ray " + tag); return new Ray { Tag = tag }; }
 		public static Ray Ray(NinjaTrader.NinjaScript.Indicators.Indicator o, string tag, bool autoScale, DateTime startTime, double startY, DateTime endTime, double endY, System.Windows.Media.Brush b, NinjaTrader.Gui.DashStyleHelper d, int w)
 		{ Calls.Add("ray " + tag); return new Ray { Tag = tag }; }
 		public static Region Region(NinjaTrader.NinjaScript.Indicators.Indicator o, string tag, int startBarsAgo, int endBarsAgo, NinjaTrader.NinjaScript.ISeries<double> s, double price, System.Windows.Media.Brush area, int opacity)
 		{ Calls.Add("region " + tag); return new Region { Tag = tag }; }
 		public static Region Region(NinjaTrader.NinjaScript.Indicators.Indicator o, string tag, int startBarsAgo, int endBarsAgo, NinjaTrader.NinjaScript.Series<double> s1, NinjaTrader.NinjaScript.Series<double> s2, System.Windows.Media.Brush outline, System.Windows.Media.Brush area, int opacity)
-		{ Calls.Add("region " + tag); return new Region { Tag = tag }; }
+		{ Check(o, tag, startBarsAgo); lock (Calls) Calls.Add("region " + tag); return new Region { Tag = tag }; }
 		public static Region Region(NinjaTrader.NinjaScript.Indicators.Indicator o, string tag, int startBarsAgo, int endBarsAgo, NinjaTrader.NinjaScript.Series<double> s1, NinjaTrader.NinjaScript.Series<double> s2, System.Windows.Media.Brush outline, System.Windows.Media.Brush area, int opacity, int displacement)
 		{ Calls.Add("region " + tag); return new Region { Tag = tag }; }
 		public static RegionHighlightX RegionHighlightX(NinjaTrader.NinjaScript.Indicators.Indicator o, string tag, DateTime start, DateTime end, System.Windows.Media.Brush outline, System.Windows.Media.Brush area, int opacity)
 		{ Calls.Add("rhx " + tag); return new RegionHighlightX { Tag = tag }; }
 		public static Rectangle Rectangle(NinjaTrader.NinjaScript.Indicators.Indicator o, string tag, bool autoScale, int startBarsAgo, double startY, int endBarsAgo, double endY, System.Windows.Media.Brush outline, System.Windows.Media.Brush area, int opacity)
-		{ Calls.Add("rect " + tag); return new Rectangle { Tag = tag }; }
+		{ Check(o, tag, startBarsAgo); lock (Calls) Calls.Add("rect " + tag); return new Rectangle { Tag = tag }; }
 		public static Rectangle Rectangle(NinjaTrader.NinjaScript.Indicators.Indicator o, string tag, bool autoScale, DateTime start, double startY, DateTime end, double endY, System.Windows.Media.Brush outline, System.Windows.Media.Brush area, int opacity)
 		{ Calls.Add("rect " + tag); return new Rectangle { Tag = tag }; }
 	}
@@ -337,7 +348,8 @@ namespace NinjaTrader.NinjaScript.Indicators
 		// Bars: [0] = the chart's series, [1..] = added series (AddDataSeries).
 		public List<NinjaTrader.Data.Bars> BarList = new List<NinjaTrader.Data.Bars> { new NinjaTrader.Data.Bars() };
 		public NinjaTrader.Data.Bars[] BarsArray { get { return BarList.ToArray(); } }
-		public int BarsInProgress;
+		private readonly System.Threading.ThreadLocal<int> bip = new System.Threading.ThreadLocal<int>(() => 0);
+		public int BarsInProgress { get { return bip.Value; } set { bip.Value = value; } }
 		public int[] CurrentBars = new int[] { -1, -1, -1 };
 		public int CurrentBar { get { return CurrentBars[BarsInProgress]; } }
 		public NinjaTrader.Data.Bars Bars { get { return BarList[BarsInProgress]; } }
@@ -375,8 +387,14 @@ namespace NinjaTrader.NinjaScript.Indicators
 		public void Print(string s) { Printed.Add(s); }
 		public void Print(object s) { Printed.Add(s == null ? "" : s.ToString()); }
 		public void ForceRefresh() { Refreshes++; }
-		public void TriggerCustomEvent(Action<object> a, object state) { int b = BarsInProgress; BarsInProgress = 0; a(state); BarsInProgress = b; }
-		public void RemoveDrawObject(string tag) { }
+		// Without an index, NinjaTrader's documentation does not say which series the code is lined up with: DefaultEventSeries.
+		public static int DefaultEventSeries = 0;
+		public void TriggerCustomEvent(Action<object> a, object state) { TriggerCustomEvent(a, DefaultEventSeries < BarList.Count ? DefaultEventSeries : 0, state); }
+		public void TriggerCustomEvent(Action<object> a, int series, object state) { int b = BarsInProgress; BarsInProgress = series; try { a(state); } finally { BarsInProgress = b; } }
+		public List<string> Logged = new List<string>();
+		public void Log(string message, NinjaTrader.Cbi.LogLevel level) { Logged.Add(level + " " + message); }
+		public List<string> Removed = new List<string>();
+		public void RemoveDrawObject(string tag) { Removed.Add(tag); }
 		public double AtrValue = 1;
 		public NinjaTrader.NinjaScript.ISeries<double> ATR(int period) { return new NinjaTrader.NinjaScript.BarsAgo<double>(i => AtrValue, () => CurrentBar); }
 

@@ -313,8 +313,120 @@ class Harness
 			Check(live2 != null && Near(live2[0], Vwap(mgc, mgc.GetTime(mgc.Count - 1), true)), "9 no GC bars: live VWAP is the chart's");
 		}
 
+		Survival(cur, old, mgc, gc);
+
 		Console.WriteLine(fail == 0 ? "ALL PASSED (" + pass + " passed)" : fail + " FAILED, " + pass + " passed");
 		Environment.Exit(fail == 0 ? 0 : 1);
+	}
+
+	// An error that leaves the indicator's code makes NinjaTrader switch the indicator off and clear its lines.
+	static string Escapes(Action a)
+	{
+		try { a(); return null; }
+		catch (Exception e) { while (e is TargetInvocationException && e.InnerException != null) e = e.InnerException; return e.GetType().Name + ": " + e.Message; }
+	}
+	static void Redraw(Indicator ind) { ind.GetType().GetMethod("Redraw", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(ind, null); }
+	static Indicator Live(Assembly asm, Bars main, Bars full, int stopBefore, Dictionary<string, object> props = null)
+	{
+		Dictionary<string, object> p = new Dictionary<string, object> { { "PasteLevels", "RI 29.8, HP 3690, MHP 3710" }, { "ShowFib", true } };
+		if (props != null) foreach (var kv in props) p[kv.Key] = kv.Value;
+		Indicator ind = Make(asm, "MGC 02-27", "MGC", 0.1, 10, p);
+		Run(ind, main, full, stopBefore);
+		ind.SetState(State.Realtime);
+		return ind;
+	}
+
+	// 10 to 14. The lines stay on the chart whatever goes wrong.
+	static void Survival(Assembly cur, Assembly old, Bars mgc, Bars gc)
+	{
+		Bars m5 = Group(mgc, 5);
+		// 10. Hidden tabs and minimized charts keep running (alerts need it), also on charts saved with an older version.
+		{
+			Indicator ind = Make(cur, "MGC 02-27", "MGC", 0.1, 10, null);
+			Check(!ind.IsSuspendedWhileInactive, "10 not suspended on hidden charts");
+			ind.IsSuspendedWhileInactive = true; ind.SetState(State.Configure);
+			Check(!ind.IsSuspendedWhileInactive, "10 not suspended on a chart saved with an older version");
+		}
+		// 11. A redraw from the file timer or the toolbar list puts every line where the candle close put it, even if
+		// NinjaTrader lines such code up with the last series that updated (GC's 1-minute bars) when no series is named.
+		foreach (int series in new[] { 0, 1 })
+		{
+			NinjaTrader.NinjaScript.DrawingTools.Draw.Start.Clear();
+			Indicator ind = Live(cur, m5, gc, 1);
+			ind.Step(0, m5.Count - 1);
+			Dictionary<string, int> want = new Dictionary<string, int>(NinjaTrader.NinjaScript.DrawingTools.Draw.Start);
+			NinjaTrader.NinjaScript.DrawingTools.Draw.Start.Clear();
+			Indicator.DefaultEventSeries = series;
+			string err = Escapes(() => Redraw(ind));
+			var got = NinjaTrader.NinjaScript.DrawingTools.Draw.Start;
+			int wrong = got.Count(kv => !want.ContainsKey(kv.Key) || want[kv.Key] != kv.Value);
+			Check(err == null && got.Count > 10 && wrong == 0 && ind.Logged.Count == 0, "11 redraw, default series " + series + ": " + got.Count + " lines, " + wrong + " moved, " + (err ?? "no error") + ", " + string.Join("|", ind.Logged));
+			Indicator was = Live(old, m5, gc, 0);
+			NinjaTrader.NinjaScript.DrawingTools.Draw.Start.Clear();
+			err = Escapes(() => Redraw(was));
+			Console.WriteLine("  (previous version, default series " + series + ": " + NinjaTrader.NinjaScript.DrawingTools.Draw.Start.Count(kv => !want.ContainsKey(kv.Key) || want[kv.Key] != kv.Value) + " lines moved, "
+				+ (err ?? (was.Printed.Count > 0 ? was.Printed[was.Printed.Count - 1] : "no error")) + ")");
+			Indicator.DefaultEventSeries = 0;
+		}
+		// 12. An error in any one drawing part: nothing escapes, the other parts are still drawn, it is logged once, the
+		// info box says so, and the next clean candle is back to normal.
+		foreach (string part in new[] { "PSL_SO", "PSL_ZU", "PSL_SR0", "PSL_FIB0", "PSL_P0", "PSL_PDH", "PSL_" })
+		{
+			string key = part;
+			Indicator ind = Live(cur, m5, gc, 4);
+			var draw = NinjaTrader.NinjaScript.DrawingTools.Draw.Start;
+			ind.Step(0, m5.Count - 4);
+			int all = draw.Count;
+			NinjaTrader.NinjaScript.DrawingTools.Draw.Fail = t => key == "PSL_" || t == key;
+			draw.Clear();
+			string err = Escapes(() => { ind.Step(0, m5.Count - 3); ind.Step(0, m5.Count - 2); Redraw(ind); });
+			string text = (string)Field(ind, "recapText");
+			Check(err == null, "12 " + key + ": no error gets out (" + err + ")");
+			Check(ind.Logged.Count >= 1 && ind.Logged.Count <= 8 && ind.Logged.Distinct().Count() == ind.Logged.Count, "12 " + key + ": logged once each (" + ind.Logged.Count + ")");
+			Check(text != null && text.StartsWith("PropSim Levels hit an error and carried on") && text.Contains("test error in"), "12 " + key + ": info box says so");
+			if (key == "PSL_SO" || key == "PSL_ZU" || key == "PSL_SR0" || key == "PSL_FIB0") Check(draw.ContainsKey("PSL_P0") && draw.ContainsKey("PSL_P1") && draw.ContainsKey("PSL_PDH"), "12 " + key + ": pasted and session levels still drawn");
+			NinjaTrader.NinjaScript.DrawingTools.Draw.Fail = null;
+			draw.Clear();
+			ind.Step(0, m5.Count - 1);
+			text = (string)Field(ind, "recapText");
+			Check(text != null && !text.Contains("hit an error") && draw.Count >= all - 3 && draw.ContainsKey("PSL_P1"), "12 " + key + ": next candle back to normal (" + draw.Count + " of " + all + " lines)");
+			if (key == "PSL_SR0")
+			{
+				NinjaTrader.NinjaScript.DrawingTools.Draw.Fail = t => t == key;
+				Indicator was = Make(old, "MGC 02-27", "MGC", 0.1, 10, null);
+				err = Escapes(() => Run(was, m5, gc));
+				Console.WriteLine("  (previous version with the same error: " + (err == null ? "nothing got out" : "switched off by " + err) + ")");
+				Check(err != null, "12 the previous version let the error out");
+				NinjaTrader.NinjaScript.DrawingTools.Draw.Fail = null;
+			}
+		}
+		// 13. An error while reading a candle, live and in the history: the lines stay and later candles are right.
+		{
+			Bars bad = Copy(m5, t => true); int at = bad.Count - 3; bool on = true;
+			bad.Fail = i => on && i == at;
+			Indicator ind = Live(cur, bad, gc, 3);
+			string err = Escapes(() => ind.Step(0, at));
+			Check(err == null && ind.Logged.Count >= 1, "13 live candle error: nothing gets out (" + err + ")");
+			on = false;
+			ind.Step(0, bad.Count - 2); ind.Step(0, bad.Count - 1);
+			Check(Near(V(ind, 0, bad.Count - 1), Vwap(gc, bad.GetTime(bad.Count - 1), false)), "13 VWAP right again after it");
+			Check(!((string)Field(ind, "recapText")).Contains("hit an error"), "13 info box clear again");
+			Bars bad2 = Copy(m5, t => true); bad2.Fail = i => i == 200;
+			err = Escapes(() => { Indicator h = Live(cur, bad2, gc, 0); if (h.Logged.Count == 0) throw new Exception("not logged"); });
+			Check(err == null, "13 error in the history: nothing gets out (" + err + ")");
+		}
+		// 14. The file timer redrawing on its own thread while candles close.
+		{
+			Indicator ind = Live(cur, m5, gc, 400);
+			bool stop = false; int redraws = 0; string err2 = null;
+			System.Threading.Thread th = new System.Threading.Thread(() => { while (!stop) { string e = Escapes(() => Redraw(ind)); if (e != null) err2 = e; redraws++; } });
+			th.Start();
+			string err = Escapes(() => { for (int i = m5.Count - 400; i < m5.Count; i++) { ind.Step(0, i); System.Threading.Thread.Sleep(1); } });
+			stop = true; th.Join();
+			int bad = 0;
+			for (int i = m5.Count - 300; i < m5.Count; i++) if (!Near(V(ind, 0, i), Vwap(gc, m5.GetTime(i), false))) bad++;
+			Check(err == null && err2 == null && redraws > 50 && ind.Logged.Count == 0 && bad == 0, "14 " + redraws + " redraws during 400 candles: " + (err ?? err2 ?? "no error") + ", " + bad + " wrong VWAPs, " + string.Join("|", ind.Logged.Take(2)) + string.Join("|", ind.Printed.Take(2)));
+		}
 	}
 
 	// Number of plot values (any of the 11 plots, any bar) that differ between two runs.

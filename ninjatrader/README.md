@@ -96,6 +96,12 @@ chart, light label colours are darkened automatically.
   on a micro chart, VWAP, the VARIS bands and the DD centre come from the full-size contract, as the
   trader's do. Off = the chart's own contract. If NinjaTrader ever shows "Unable to load bars series"
   for the full-size contract, switch it off.
+- **If every line vanishes from a chart after a while** (only the indicator's name is left, and F5 brings
+  it back): NinjaTrader switches an indicator off when an error gets out of its code. Since 28 Dec 2026
+  PropSim Levels catches its own errors, keeps drawing, says so in the info box and writes the details to
+  the **Log** tab of the Control Center; it also keeps running on hidden tabs and minimized charts, so its
+  alerts sound there too. If a chart still goes blank, look in the Log tab at about that time for a line
+  naming PropSim Levels or "Unable to load bars series", and send Claude a screenshot of it.
 - **5. VARIS - Band visibility -> RI source:** Manual (your numbers), Daily file estimate,
   or Show both (the estimate drawn dashed beside yours). *Live VWAP and bands on the forming
   candle* switches the live piece on / off. *DD bands centre:* Previous close (flat lines, the

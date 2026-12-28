@@ -1,5 +1,6 @@
 #!/bin/sh
-# Tests for the full-size VWAP / DD centre in ninjatrader/PropSimLevels.cs under Mono, with stand-ins for the
+# Tests for the full-size VWAP / DD centre, and for errors never taking the lines off the chart, in
+# ninjatrader/PropSimLevels.cs under Mono, with stand-ins for the
 # NinjaTrader types. Compares the current file with the version at git revision $1 (default HEAD~1 of the file).
 # Needs: git, mono-mcs, mono-runtime, libmono-system-componentmodel-dataannotations4.0-cil
 set -e
