@@ -11,7 +11,7 @@
     "olderBarsFrom": "MNQ=F"
   },
   "priceSource": "Yahoo Finance MNQH27.CME daily bars (CME Micro E-mini Nasdaq-100, 03-27); days before the 2026-12-10 rollover are MNQ=F + 287.75 (NinjaTrader's merge back adjusted)",
-  "generatedAt": "2026-12-28T18:52:56-05:00",
+  "generatedAt": "2026-12-28T23:14:18-05:00",
   "session": {
     "tradingDay": "2026-12-29",
     "start": "2026-12-28T18:00:00-05:00",
@@ -19,19 +19,19 @@
   },
   "levels": [
     {
-      "price": 28234.75,
+      "price": 28289.0,
       "label": "PD High",
       "kind": "resistance",
       "why": "Previous trading day's high (Mon 28 Dec)."
     },
     {
-      "price": 28158.0,
+      "price": 27862.0,
       "label": "PD Low",
       "kind": "support",
       "why": "Previous trading day's low (Mon 28 Dec)."
     },
     {
-      "price": 28219.0,
+      "price": 28184.75,
       "label": "PD Close",
       "kind": "reference",
       "why": "Previous trading day's settlement price, Yahoo's daily close (Mon 28 Dec). A chart's last trade at 5 PM can differ."
@@ -49,13 +49,13 @@
       "why": "Low of the week of Mon 21 Dec."
     },
     {
-      "price": 28234.75,
+      "price": 28289.0,
       "label": "Week High",
       "kind": "resistance",
       "why": "High of this week so far."
     },
     {
-      "price": 28158.0,
+      "price": 27862.0,
       "label": "Week Low",
       "kind": "support",
       "why": "Low of this week so far."
@@ -73,7 +73,7 @@
       "why": "Low of November 2026."
     }
   ],
-  "atr14": 684.38,
+  "atr14": 706.7,
   "riskInterval": {
     "product": "NQ / MNQ",
     "manual": 301.25,
