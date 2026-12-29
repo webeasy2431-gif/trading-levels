@@ -1,6 +1,6 @@
 # NinjaTrader 8 indicators
 
-Six indicators and a drawing tool, all drawing only (no order code: they never place, change or
+Seven indicators and a drawing tool, all drawing only (no order code: they never place, change or
 cancel orders), plus one add-on that does act on orders: **PropSim Lockout** (see its section).
 
 - **PropSim Levels** (`PropSimLevels.cs`): session levels, VWAP with VARIS-style bands, S/R,
@@ -9,6 +9,8 @@ cancel orders), plus one add-on that does act on orders: **PropSim Lockout** (se
   imbalances, POC, delta and volume per candle, and Chris Creamer's entry sequence.
 - **PropSim Velocity** (`PropSimVelocity.cs`): how fast each candle's fastest few seconds moved
   compared with normal, who pushed it (buyers or sellers), fast / quiet candles and chop zones.
+- **PropSim Bubbles** (`PropSimBubbles.cs`): circles on the price chart where a lot of volume came
+  in at once, sized like PropSim Velocity's blue Pace line. Changes nothing else on the chart.
 - **PropSim ETF Pivots** (`PropSimEtfPivots.cs`): QQQ volume levels (POC and high-volume nodes)
   and the QQQ open / close, in NQ / MNQ prices for the contract on the chart.
 - **PropSim CVD** (`PropSimCvd.cs`): cumulative volume delta as a line in its own panel, reset
@@ -16,7 +18,7 @@ cancel orders), plus one add-on that does act on orders: **PropSim Lockout** (se
 - **PropSim Iceberg** (`PropSimIceberg.cs`): hidden buyers and sellers, prices where far more
   contracts traded than the order book ever showed while price held. Live data only.
 
-Jump to: [PropSim Footprint](#propsim-footprint) · [PropSim Velocity](#propsim-velocity) · [PropSim ETF Pivots](#propsim-etf-pivots) · [PropSim Iceberg](#propsim-iceberg)
+Jump to: [PropSim Footprint](#propsim-footprint) · [PropSim Velocity](#propsim-velocity) · [PropSim Bubbles](#propsim-bubbles) · [PropSim ETF Pivots](#propsim-etf-pivots) · [PropSim Iceberg](#propsim-iceberg)
 
 # PropSim Levels (NinjaTrader 8 indicator)
 
@@ -352,6 +354,55 @@ seconds) reacts more to short sharp spikes.
   [How it decides who was aggressive](#how-it-decides-who-was-aggressive)).
 - The window uses the trades' time stamps. If your data stamps trades only to the whole second,
   a 5-second window covers 5-6 seconds of trades.
+
+# PropSim Bubbles
+
+Circles on the price chart where a lot of volume came in at once: the bigger the circle, the bigger
+the surge. It is the blue **Pace** line of PropSim Velocity, shown on the candles. It is a separate
+indicator because NinjaTrader cuts off an indicator's own shapes at the edge of its panel. It does
+not touch the candles, the Velocity panel or anything else on the chart.
+
+## What it shows
+
+- **Size:** contracts traded in the busiest **5 seconds** of the candle, compared with normal (the
+  median of the last 20 candles). Bubbles start at **2x normal** (6 pixels across) and reach full size
+  at **6x** (20 pixels). The bubble shows while the surge is happening and can only grow until the
+  candle closes.
+- **Place:** the price where that busiest stretch ended.
+- **Colour:** who was more aggressive in it. **Green = buyers, red = sellers, gold = about even**
+  (neither side had 60% of the aggressive volume).
+- **Alert** (live only): one per candle, when its bubble reaches 5x normal.
+
+**A big bubble says a lot is happening, not which way price goes next.** On 1-minute NQ from 2022 to
+2026 (whole-candle volume, up / down by the candle), price was further the same way 5 minutes later
+after 48.6% of candles with 1 to 1.4x normal volume and 48.0% of those with 5x or more. What did change
+was the size of the move: in New York hours the average 5-minute move was 27 points after a 5x candle
+against 15 after a normal one. Use the bubbles with your levels.
+
+## Install and set up
+
+1. Download `PropSimBubbles.cs`, put it in `Documents\NinjaTrader 8\bin\Custom\Indicators\`, and
+   press **F5** in the NinjaScript Editor.
+2. Right-click the chart -> **Indicators** -> **PropSim Bubbles** -> Add -> OK. It draws on the price
+   chart, so leave its **Panel** setting as it is.
+3. **Tick Replay** must be on in the chart's Data Series for bubbles on past candles, as for PropSim
+   Velocity. Without it only candles since the chart loaded have them, and a note says so.
+4. It needs 10 candles with trades before it has a "normal" to compare with.
+
+## Settings
+
+- **1. Bubbles:** size shows, show from (2x), biggest at (6x), smallest / largest (6 / 20 pixels across),
+  opacity (75%), thin outline. For fewer bubbles raise **Show from**. **Size shows** can be:
+  - **VolumeSurge** (default): the blue Pace line.
+  - **CandleVolume:** the whole candle's volume against normal, drawn at the close, green for an up
+    candle and red for a down candle. Needs no Tick Replay, but a candle's volume builds up over the
+    whole minute, so the bubble usually comes later than with VolumeSurge.
+  - **Speed:** PropSim Velocity's bars. With **Show from** 1.4 the bubbles are on exactly the candles
+    PropSim Velocity colours.
+- **2. Calculation:** the same settings as PropSim Velocity's. If you change them there, change them here
+  too, so both show the same candles.
+- **3. Alert:** on / off, level (5x), sound file.
+- **4. Colours:** buyers, sellers, about even.
 
 # PropSim ETF Pivots
 
