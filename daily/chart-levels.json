@@ -199,11 +199,11 @@
    "levels": [
     {
      "label": "Dynamic HP",
-     "price": 27972.5
+     "price": 27972.54
     },
     {
      "label": "Dynamic MHP",
-     "price": 28159.5
+     "price": 28159.43
     }
    ]
   }
