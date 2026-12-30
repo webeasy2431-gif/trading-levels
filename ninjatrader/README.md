@@ -4,7 +4,8 @@ Seven indicators and a drawing tool, all drawing only (no order code: they never
 cancel orders), plus one add-on that does act on orders: **PropSim Lockout** (see its section).
 
 - **PropSim Levels** (`PropSimLevels.cs`): session levels, VWAP with VARIS-style bands, S/R,
-  trendlines, opening gaps (NWOG / NDOG), the daily file's levels, recap and news.
+  trendlines, opening gaps (NWOG / NDOG), the trader's HP / MHP and RI by themselves once they
+  are logged, the daily file's levels, recap and news.
 - **PropSim Footprint** (`PropSimFootprint.cs`): footprint candles (bid x ask) with bold 400%
   imbalances, POC, delta and volume per candle, and Chris Creamer's entry sequence.
 - **PropSim Velocity** (`PropSimVelocity.cs`): how fast each candle's fastest few seconds moved
@@ -32,6 +33,8 @@ Draws on your MNQ chart:
 - **Support / resistance** from swing highs and lows (merged when close together, labelled with how many times price turned there), and **trendlines** through the last two higher lows / lower highs (removed once broken).
 - **Opening gaps** (purple, Gaps in the PropSim list): the **6 PM open**, the **NWOG** (new week opening gap: Friday's last price to Sunday's 6 PM open, this week's and last week's) and the **NDOG** (new day opening gap: the previous session's last price to that evening's 6 PM open; today's is labelled "NDOG", earlier days' carry the day the gap opened, e.g. "NDOG Mon 7 Dec" for Monday's 5 PM close to Monday's 6 PM open, and they stay on the chart after price trades through them), drawn as shaded boxes with a line at each edge and, when the gap is wider than 8 ticks, a dotted line halfway. Worked out from your chart's own candles.
 - **Daily file** (`daily/latest.json` in this repo, refreshed every 10 minutes): weekly / monthly levels, news times shaded on the chart, and the **recap box** with the day's research, next releases with a countdown and why the key levels matter. The box shows when the file was made (New York time) and warns if the file's previous-day high / low and your chart's differ by more than 8 ticks. The file's prices are NQ / MNQ, so its levels are only drawn on NQ and MNQ charts.
+- **HP / MHP by themselves (since 30 Dec 2026):** the trader's HP (teal) and MHP (orange) for this session, with nothing to paste. They are read off his charts and logged in this repo, and the indicator checks for new ones every 10 minutes: Dynamic HP / Dynamic MHP in the evening, then HP / MHP in their place once the 9:30 ones are logged. They appear only on the market, trading day and contract month they were logged for (NQ's on NQ and MNQ, gold's on GC and MGC). The info box lists them, or says "none logged yet". Nothing is estimated: no logged number, no line. If we ever add our own estimate it will be dashed and labelled "(est.)".
+- **RI by itself:** the VARIS and DD bands use his logged risk interval for each trading day, and his last one until a new one is logged. The info box says which day it is from. It replaces the setting, not a pasted RI.
 - **Pasted levels:** type levels from the stream, e.g. `HP 26807.91, MHP 26684.28`. Coloured as on the trader's chart: **MHP** lines (MHP, Dyn MHP, Dynamic MHP) orange and **HP** lines (HP, Dyn HP, Dynamic HP) teal. Other pasted levels (WHP, DD, ...) are orchid. All three colours can be changed under *9. Colours*.
 - **Alerts** with a sound when price comes within 8 ticks of a level (with its reason, if it has one).
 - **Levels broken warning** (Broken warning in the PropSim list): once price is **half an RI past a DD band**
@@ -91,9 +94,14 @@ chart, light label colours are darkened automatically.
 
 ## Settings worth knowing
 
-- **2. VARIS - Risk interval by product family:** change a number when the trader shows a
-  new one; the bands redraw. Also add the date and value to `ri_history.csv` in this repo so
-  the daily estimate recalibrates.
+- **HP / MHP and RI by themselves:** switch the lines on or off with **HP / MHP** in the PropSim list on
+  the toolbar (or *1. Features -> HP / MHP (automatic)*), and the RI under *2. VARIS -> Use the trader's
+  logged RI (automatic)*. **Empty the paste box once** after installing: a pasted RI still wins, so an old
+  one would keep the bands on an old number. The info box points out pasted numbers that differ from the
+  logged ones. The paste box is still the fastest way to use a number the moment you see it.
+- **2. VARIS - Risk interval by product family:** used only when nothing is pasted and nothing is
+  logged for the market (or *Use the trader's logged RI* is off). A logged RI under half or over double
+  the number here is not used.
 - **4. VARIS - Session anchor -> VWAP and DD from the full-size contract:** on (the default) =
   on a micro chart, VWAP, the VARIS bands and the DD centre come from the full-size contract, as the
   trader's do. Off = the chart's own contract. If NinjaTrader ever shows "Unable to load bars series"
@@ -119,8 +127,8 @@ chart, light label colours are darkened automatically.
   - A pasted price under half or over double the chart's price isn't drawn. The info box lists
     it instead.
 
-  The info box always shows the RI in use and where it comes from (setting, pasted, pasted
-  margin or daily file).
+  The info box always shows the RI in use and where it comes from (the trader's logged one, setting,
+  pasted, pasted margin or daily file).
 - **Paste levels -> `MARGIN 42557`:** instead of an RI you can paste CME's maintenance margin
   (the **long** column on cmegroup.com's Margins tab, for the contract month the trader uses).
   The RI becomes margin / the chart's dollars per point / 7.276, rounded to the tick: on NQ

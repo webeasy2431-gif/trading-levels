@@ -5,6 +5,9 @@ Daily MNQ levels, news times and a research recap, read by the NinjaTrader
 
 **Latest file:** https://raw.githubusercontent.com/webeasy2431-gif/trading-levels/main/daily/latest.json
 
+**The trader's HP / MHP and RI for the charts:** https://raw.githubusercontent.com/webeasy2431-gif/trading-levels/main/daily/chart-levels.json
+(made from the two logs below, see [The trader's published levels](#the-traders-published-levels-trader_levelscsv)).
+
 **ETF pivots file:** https://raw.githubusercontent.com/webeasy2431-gif/trading-levels/main/etf/latest.json
 (QQQ volume levels in NQ / MNQ prices, see [ETF pivots](#etf-pivots-etflatestjson)).
 
@@ -69,6 +72,12 @@ training and checking: DD band lines (`dd_upper`, `dd_lower`, their centre and t
 (published at the 9:30 AM open), any other labelled lines, his label conditions (Support /
 Resistance, Res, DD bias) and where each number came from. Prices are on the contract named in
 `contract`. Only numbers read from his charts go in; an empty cell means not seen.
+
+After adding a row here or in `ri_history.csv`, run `python3 scripts/chart_levels.py` and commit
+`daily/chart-levels.json` with it: that is the file PropSim Levels draws HP / MHP and the RI from.
+A number far from the ones before it is refused as a probable misread. (A push that changes either log
+also starts the daily workflow, which does the same.) Tests: `python3 -m unittest discover -s tests/chart_levels`
+and `sh tests/levels/run.sh`.
 
 ## ETF pivots (`etf/latest.json`)
 

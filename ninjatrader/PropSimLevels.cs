@@ -137,7 +137,7 @@ namespace NinjaTrader.NinjaScript.Indicators
 		private class Swing { public int Bar; public double Price; public bool IsHigh; }
 		private readonly List<Swing> swings = new List<Swing>();
 
-		private class Lvl { public string Key; public string Label; public double Price; public string Note; public Brush Brush; public DashStyleHelper Dash; public bool Alert; }
+		private class Lvl { public string Key; public string Label; public double Price; public string Note; public Brush Brush; public DashStyleHelper Dash; public bool Alert; public bool Estimate; }
 
 		private class FileEvent { public DateTime Time; public string Title; public string Currency; public string Impact; public string Forecast; public bool InSession; }
 		private class FileData
@@ -151,6 +151,18 @@ namespace NinjaTrader.NinjaScript.Indicators
 		}
 		private volatile FileData fileData;
 		private string fileError;
+
+		// The trader's own HP / MHP and risk intervals for this chart's market, read off his charts and logged
+		// (daily/chart-levels.json). Nothing in it is worked out by us.
+		private class TraderDay { public DateTime Day; public string Contract; public List<Lvl> Levels = new List<Lvl>(); }
+		private class TraderData
+		{
+			public List<TraderDay> Days = new List<TraderDay>();
+			public List<KeyValuePair<DateTime, double>> Ri = new List<KeyValuePair<DateTime, double>>();     // by day, oldest first
+		}
+		private volatile TraderData traderData;
+		private string traderError;
+		private TraderData riApplied;     // the file whose risk intervals the bands on the chart have
 		private System.Threading.Timer fileTimer;
 		private int downloading;
 
@@ -223,6 +235,7 @@ namespace NinjaTrader.NinjaScript.Indicators
 				ShowSupportResistance = true; ShowTrendlines = true; ShowFib = false;
 				ShowFileLevels = true; ShowRecap = true; ShowNews = true; ShowPasteLevels = true;
 				EnableAlerts = true; ShowChartButtons = true; ShowGaps = true;
+				ShowTraderLevels = true; UseTraderRi = true;
 
 				// 2. VARIS risk interval by product family (the trader's panels: NQ and gold for trading day 11 Dec 2026,
 				// the others for 10 Dec, the last day he updated them)
@@ -250,6 +263,7 @@ namespace NinjaTrader.NinjaScript.Indicators
 
 				// Daily file
 				FileUrl = "https://raw.githubusercontent.com/webeasy2431-gif/trading-levels/main/daily/latest.json";
+				TraderFileUrl = "https://raw.githubusercontent.com/webeasy2431-gif/trading-levels/main/daily/chart-levels.json";
 				RefreshMinutes = 10;
 				NewsShadeMinutes = 5;
 				AlertTicks = 8;
@@ -407,10 +421,30 @@ namespace NinjaTrader.NinjaScript.Indicators
 			return family == null || set <= 0 || (pastedRi >= set / 2 && pastedRi <= set * 2);
 		}
 
-		private double ManualRi()
+		// Pasted, else the trader's from the levels log, else the setting.
+		private double ManualRi(DateTime day, TraderData d)
 		{
 			if (PastedRiUsable()) return pastedRi;
+			DateTime of;
+			double t = TraderRi(day, d, out of);
+			if (t > 0) return t;
 			string family; return SettingRi(out family);
+		}
+
+		// The trader's RI for a trading day: that day's, or his last one before it (`of` = its day). 0 = none. One under
+		// half or over twice this market's setting is not used, as for a pasted one.
+		private double TraderRi(DateTime day, TraderData d, out DateTime of)
+		{
+			of = DateTime.MinValue;
+			if (!UseTraderRi || ForceOther || d == null) return 0;
+			double ri = 0;
+			foreach (KeyValuePair<DateTime, double> kv in d.Ri)
+			{
+				if (kv.Key > day) break;
+				of = kv.Key; ri = kv.Value;
+			}
+			string family; double set = SettingRi(out family);
+			return set > 0 && (ri < set / 2 || ri > set * 2) ? 0 : ri;
 		}
 
 		// Where the RI the bands use comes from, for the info box.
@@ -418,15 +452,52 @@ namespace NinjaTrader.NinjaScript.Indicators
 		{
 			if (RiSource == PslRiSource.DailyFileEstimate && FileRi() > 0) return "daily file estimate";
 			if (PastedRiUsable()) return riFromMargin ? MarginText() : "pasted";
+			DateTime of;
+			if (TraderRi(curDay, traderData, out of) > 0)
+				return of == curDay ? "the trader's for " + DayText(of) : "the trader's last, for " + DayText(of) + "; none logged yet for " + DayText(curDay);
 			string family; SettingRi(out family);
 			return (family ?? "Other instrument") + " setting";
 		}
 
 		// The RI the bands use: the daily file's estimate when chosen and available, otherwise the manual / pasted value.
-		private double RiInUse()
+		private double RiInUse() { return RiFor(curDay, traderData); }
+
+		private double RiFor(DateTime day, TraderData d)
 		{
 			double est = FileRi();
-			return RiSource == PslRiSource.DailyFileEstimate && est > 0 ? est : ManualRi();
+			return RiSource == PslRiSource.DailyFileEstimate && est > 0 ? est : ManualRi(day, d);
+		}
+
+		// The levels log arrives after the chart has drawn its history, and a new RI arrives during the session. Give every
+		// candle already on the chart the RI of its own trading day, so the bands never step where the file came in.
+		private void ApplyTraderRi()
+		{
+			TraderData d = traderData, was = riApplied;
+			if (d == null || d == was) return;
+			riApplied = d;
+			if (was != null && was.Ri.SequenceEqual(d.Ri)) return;
+			bool today = false;
+			for (int a = 0; a <= CurrentBar; a++)
+			{
+				if (!zoneUp.IsValidDataPoint(a) || !zoneDn.IsValidDataPoint(a)) continue;
+				double vwap = (zoneUp[a] + zoneDn[a]) / 2.0, had = (zoneUp[a] - zoneDn[a]) / 2.0;
+				double ri = RiFor(TradingDayOf(ToZone(Time[a], nyTz)), d);
+				if (ri <= 0 || Math.Abs(ri - had) < 1e-9) continue;
+				zoneUp[a] = vwap + ri; zoneDn[a] = vwap - ri;
+				MoveBands(1, a, vwap, 0.5 * ri);
+				if (Values[3].IsValidDataPoint(a) && Values[4].IsValidDataPoint(a)) MoveBands(3, a, (Values[3][a] + Values[4][a]) / 2.0, ri);
+				MoveBands(7, a, vwap, ri / 3.0);
+				MoveBands(9, a, vwap, 2.0 * ri / 3.0);
+				if (CurrentBar - a >= sessionStartBar) today = true;
+			}
+			if (today) ReplayBreak();
+		}
+
+		// An upper / lower pair of band plots, where it is drawn.
+		private void MoveBands(int upper, int barsAgo, double mid, double half)
+		{
+			if (Values[upper].IsValidDataPoint(barsAgo)) Values[upper][barsAgo] = mid + half;
+			if (Values[upper + 1].IsValidDataPoint(barsAgo)) Values[upper + 1][barsAgo] = mid - half;
 		}
 
 		// The daily file currently estimates NQ / MNQ only.
@@ -511,6 +582,7 @@ namespace NinjaTrader.NinjaScript.Indicators
 
 		private void DrawPass()
 		{
+			Part("the trader's risk interval", ApplyTraderRi);
 			// Something went wrong part way: also remember what this pass did draw, so the next clean pass can remove it.
 			if (!Part("drawing", DrawAll)) drawnPrev.UnionWith(drawnNow);
 			if (problemNow != null)
@@ -653,22 +725,33 @@ namespace NinjaTrader.NinjaScript.Indicators
 
 		// After each closed bar: how far past each DD band price has gone, when a warning starts and when it ends.
 		// Kept up to date even while the warning is switched off, so switching it on shows the session so far.
-		private void UpdateBreak()
+		private void UpdateBreak() { BreakStep(0, false); }
+
+		// This session again from its first candle, after its RI changed. No alerts for what already happened.
+		private void ReplayBreak()
 		{
+			if (sessionStartBar < 0) return;
+			for (int i = 0; i < 2; i++) { brkFar[i] = 0; brkCrossBar[i] = -1; brkWarnBar[i] = -1; brkAlerted[i] = 0; }
+			for (int a = CurrentBar - sessionStartBar; a >= 0; a--) BreakStep(a, true);
+		}
+
+		private void BreakStep(int ago, bool quiet)
+		{
+			int bar = CurrentBar - ago;
 			double ri = RiInUse();
 			if (DdCentre != PslDdCentre.PreviousClose || !ddCentreValid || ri <= 0 || sessionStartBar < 0)
 			{
 				breakSnap = null;
 				return;
 			}
-			BreakSnap snap = new BreakSnap { Bar = CurrentBar, Ri = ri, SessionEnd = sessionEndT };
+			BreakSnap snap = new BreakSnap { Bar = bar, Ri = ri, SessionEnd = sessionEndT };
 			for (int s = 0; s < 2; s++)
 			{
 				int dir = s == 0 ? 1 : -1;
 				double band = ddCentre + dir * ri;
-				double past = dir > 0 ? High[0] - band : band - Low[0];      // > 0: this bar traded past the band
-				bool touched = (dir > 0 ? Low[0] - band : band - High[0]) <= 0;    // this bar traded at or inside the band
-				if (brkWarnBar[s] >= 0 && CurrentBar > brkWarnBar[s] && touched)
+				double past = dir > 0 ? High[ago] - band : band - Low[ago];      // > 0: this bar traded past the band
+				bool touched = (dir > 0 ? Low[ago] - band : band - High[ago]) <= 0;    // this bar traded at or inside the band
+				if (brkWarnBar[s] >= 0 && bar > brkWarnBar[s] && touched)
 				{
 					// Back at the band: the warning ends. Another one (and its alerts) needs a new move this far past it.
 					brkFar[s] = 0; brkCrossBar[s] = -1; brkWarnBar[s] = -1; brkAlerted[s] = 0;
@@ -677,11 +760,11 @@ namespace NinjaTrader.NinjaScript.Indicators
 				{
 					if (past > 0)
 					{
-						if (brkCrossBar[s] < 0) brkCrossBar[s] = CurrentBar;
+						if (brkCrossBar[s] < 0) brkCrossBar[s] = bar;
 						brkFar[s] = Math.Max(brkFar[s], past);
 					}
-					if (brkWarnBar[s] < 0 && brkFar[s] / ri >= WarnAtRi - 1e-9) brkWarnBar[s] = CurrentBar;
-					if (brkWarnBar[s] >= 0) BreakAlerts(s, band, brkFar[s], ri);
+					if (brkWarnBar[s] < 0 && brkFar[s] / ri >= WarnAtRi - 1e-9) brkWarnBar[s] = bar;
+					if (brkWarnBar[s] >= 0) BreakAlerts(s, band, brkFar[s], ri, quiet);
 				}
 				snap.Band[s] = band; snap.Far[s] = brkFar[s]; snap.CrossBar[s] = brkCrossBar[s]; snap.WarnBar[s] = brkWarnBar[s];
 				snap.CrossTime[s] = brkCrossBar[s] >= 0 ? Time[CurrentBar - brkCrossBar[s]] : DateTime.MinValue;
@@ -692,7 +775,7 @@ namespace NinjaTrader.NinjaScript.Indicators
 		// One alert when the warning starts, and one more each time price gets 1 RI and 2 RI past the band; each once per
 		// break (a new break after price came back to the band alerts again). Steps passed while the chart was loading
 		// history are marked as given without an alert.
-		private void BreakAlerts(int s, double band, double far, double ri)
+		private void BreakAlerts(int s, double band, double far, double ri, bool quiet)
 		{
 			double[] at = { WarnAtRi, 1.0, 2.0 };
 			int top = -1;
@@ -701,7 +784,7 @@ namespace NinjaTrader.NinjaScript.Indicators
 			int mask = (1 << (top + 1)) - 1;
 			if ((brkAlerted[s] & (1 << top)) != 0) return;
 			brkAlerted[s] |= mask;
-			if (State != State.Realtime || !BrokenAlert || !WarnLevelsBroken) return;
+			if (quiet || State != State.Realtime || !BrokenAlert || !WarnLevelsBroken) return;
 			BreakSnap one = new BreakSnap { Ri = ri };
 			one.Band[s] = band;
 			string msg = Instrument.MasterInstrument.Name + ": " + BreakHeadline(one, s, far) + BreakStatSentence(far / ri, s);
@@ -949,6 +1032,18 @@ namespace NinjaTrader.NinjaScript.Indicators
 				}
 			}
 
+			// The trader's HP / MHP for this session.
+			TraderDay trader = ShowTraderLevels ? TraderToday() : null;
+			if (trader != null)
+			{
+				int k = 0;
+				foreach (Lvl l in trader.Levels)
+				{
+					Level("T" + (k++), l.Label, l.Price, PasteBrushFor(l.Label), l.Estimate ? DashStyleHelper.Dash : DashStyleHelper.Solid, start, null);
+					alertables.Add(l);
+				}
+			}
+
 			// Pasted levels. One under half or over twice the price belongs to another market (Nasdaq levels
 			// pasted on a gold chart), so it is listed in the info box instead of drawn.
 			pasteSkipped = new List<string>();
@@ -963,6 +1058,7 @@ namespace NinjaTrader.NinjaScript.Indicators
 						pasteSkipped.Add(l.Label + " " + l.Price.ToString("0.##", CultureInfo.InvariantCulture));
 						continue;
 					}
+					if (trader != null && trader.Levels.Any(t => HpKind(t.Label) != null && HpKind(t.Label) == HpKind(l.Label) && Math.Abs(t.Price - l.Price) <= TickSize)) continue;     // already drawn from the log
 					Level("P" + (k++), l.Label, l.Price, PasteBrushFor(l.Label), DashStyleHelper.Solid, start, null);
 					alertables.Add(l);
 				}
@@ -1186,6 +1282,7 @@ namespace NinjaTrader.NinjaScript.Indicators
 				if (est > 0) sb.AppendLine(string.Format(CultureInfo.InvariantCulture, "RI: in use {0} ({1}) / file: trader's last {2} ({3}), est. {4}", RiInUse(), RiSourceText(), f.RiManual, f.RiManualDate ?? "?", est));
 			}
 			if (sb.Length > 0 && sb[sb.Length - 1] != '\n') sb.AppendLine();
+			foreach (string line in TraderLines()) sb.AppendLine(Wrap(line, 70));
 			if (ShowVarisBands)
 			{
 				if (FileRi() <= 0) sb.AppendLine(string.Format(CultureInfo.InvariantCulture, "RI: in use {0} ({1})", RiInUse(), RiSourceText()));
@@ -1288,10 +1385,17 @@ namespace NinjaTrader.NinjaScript.Indicators
 		// as on the trader's chart. Other pasted levels (WHP, DD, ...) keep the pasted-levels colour.
 		private Brush PasteBrushFor(string label)
 		{
-			string[] words = label.ToUpperInvariant().Split(new[] { ' ', '-', '_', '.', '/' }, StringSplitOptions.RemoveEmptyEntries);
-			if (words.Contains("MHP") && MhpBrush != null) return MhpBrush;
-			if (words.Contains("HP") && HpBrush != null) return HpBrush;
+			string kind = HpKind(label);
+			if (kind == "MHP" && MhpBrush != null) return MhpBrush;
+			if (kind == "HP" && HpBrush != null) return HpBrush;
 			return PasteBrush;
+		}
+
+		// "MHP" for an MHP line, "HP" for an HP line (evening or 9:30), null for anything else.
+		private static string HpKind(string label)
+		{
+			string[] words = label.ToUpperInvariant().Split(new[] { ' ', '-', '_', '.', '/' }, StringSplitOptions.RemoveEmptyEntries);
+			return words.Contains("MHP") ? "MHP" : words.Contains("HP") ? "HP" : null;
 		}
 
 		private static Brush Frozen(byte r, byte g, byte b)
@@ -1327,7 +1431,8 @@ namespace NinjaTrader.NinjaScript.Indicators
 		#region Daily file
 		private void StartFileTimer()
 		{
-			if (!(ShowFileLevels || ShowRecap || ShowNews) || string.IsNullOrWhiteSpace(FileUrl)) return;
+			if ((!(ShowFileLevels || ShowRecap || ShowNews) || string.IsNullOrWhiteSpace(FileUrl))
+				&& (!(ShowTraderLevels || UseTraderRi) || string.IsNullOrWhiteSpace(TraderFileUrl))) return;
 			int ms = Math.Max(1, RefreshMinutes) * 60000;
 			fileTimer = new System.Threading.Timer(o => LoadFile(), null, 0, ms);
 		}
@@ -1337,28 +1442,39 @@ namespace NinjaTrader.NinjaScript.Indicators
 			if (Interlocked.Exchange(ref downloading, 1) == 1) return;
 			try
 			{
-				string json;
-				if (FileUrl.StartsWith("http", StringComparison.OrdinalIgnoreCase))
+				if (!string.IsNullOrWhiteSpace(FileUrl))
 				{
-					ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12;
-					using (WebClient wc = new WebClient())
+					try { fileData = ParseFile(ReadText(FileUrl)); fileError = null; }
+					catch (Exception e)
 					{
-						wc.Encoding = Encoding.UTF8;
-						wc.Headers.Add("User-Agent", "PropSimLevels/1.0");
-						json = wc.DownloadString(FileUrl + (FileUrl.Contains("?") ? "&" : "?") + "t=" + DateTime.UtcNow.Ticks);
+						fileError = e.Message;
+						Print("PropSim Levels: could not load the daily file: " + e.Message);
 					}
 				}
-				else json = File.ReadAllText(FileUrl);
-				fileData = ParseFile(json);
-				fileError = null;
-			}
-			catch (Exception e)
-			{
-				fileError = e.Message;
-				Print("PropSim Levels: could not load the daily file: " + e.Message);
+				if (!string.IsNullOrWhiteSpace(TraderFileUrl))
+				{
+					try { traderData = ParseTrader(ReadText(TraderFileUrl)); traderError = null; }
+					catch (Exception e)
+					{
+						traderError = e.Message;     // the levels already loaded stay
+						Print("PropSim Levels: could not load the trader's levels: " + e.Message);
+					}
+				}
 			}
 			finally { Interlocked.Exchange(ref downloading, 0); }
 			Redraw();
+		}
+
+		private static string ReadText(string from)
+		{
+			if (!from.StartsWith("http", StringComparison.OrdinalIgnoreCase)) return File.ReadAllText(from);
+			ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12;
+			using (WebClient wc = new WebClient())
+			{
+				wc.Encoding = Encoding.UTF8;
+				wc.Headers.Add("User-Agent", "PropSimLevels/1.0");
+				return wc.DownloadString(from + (from.Contains("?") ? "&" : "?") + "t=" + DateTime.UtcNow.Ticks);
+			}
 		}
 
 		private FileData ParseFile(string json)
@@ -1407,6 +1523,114 @@ namespace NinjaTrader.NinjaScript.Indicators
 				if (watch != null) foreach (object w in watch) if (w is string) f.Watch.Add((string)w);
 			}
 			return f;
+		}
+
+		// The market the trader's levels are logged under: the full-size name ("NQ" for MNQ).
+		private string TraderMarket()
+		{
+			string r = Instrument.MasterInstrument.Name.ToUpperInvariant();
+			return PslFullSizeVwap.RootFor(r) ?? (r == "QM" ? "CL" : r == "QG" ? "NG" : r == "VX" || r == "VXM" ? "VIX" : r);
+		}
+
+		private TraderData ParseTrader(string json)
+		{
+			Dictionary<string, object> root = MiniJson.Parse(json) as Dictionary<string, object>;
+			List<object> days = root != null ? Get(root, "days") as List<object> : null;
+			Dictionary<string, object> ri = root != null ? Get(root, "ri") as Dictionary<string, object> : null;
+			if (days == null || ri == null) throw new Exception("not the levels file");
+			TraderData d = new TraderData();
+			string market = TraderMarket();
+			DateTime day;
+			foreach (object o in days)
+			{
+				Dictionary<string, object> x = o as Dictionary<string, object>;
+				if (x == null || (Get(x, "market") as string) != market || !FileDay(Get(x, "tradingDay") as string, out day)) continue;
+				TraderDay t = new TraderDay { Day = day, Contract = Get(x, "contract") as string };
+				List<object> levels = Get(x, "levels") as List<object>;
+				if (levels != null)
+					foreach (object lo in levels)
+					{
+						Dictionary<string, object> l = lo as Dictionary<string, object>;
+						double p = l != null ? ToD(Get(l, "price")) : 0;
+						string label = l != null ? Get(l, "label") as string : null;
+						if (p <= 0 || string.IsNullOrEmpty(label)) continue;
+						bool est = Get(l, "estimate") is bool && (bool)Get(l, "estimate");
+						t.Levels.Add(new Lvl { Key = "T_" + label, Label = est ? label + " (est.)" : label, Price = p, Estimate = est });
+					}
+				if (t.Levels.Count > 0) d.Days.Add(t);
+			}
+			List<object> list = Get(ri, market) as List<object>;
+			if (list != null)
+				foreach (object o in list)
+				{
+					Dictionary<string, object> x = o as Dictionary<string, object>;
+					double v = x != null ? ToD(Get(x, "ri")) : 0;
+					if (v > 0 && FileDay(Get(x, "date") as string, out day)) d.Ri.Add(new KeyValuePair<DateTime, double>(day, v));
+				}
+			d.Ri.Sort((x, y) => x.Key.CompareTo(y.Key));
+			return d;
+		}
+
+		private static bool FileDay(string text, out DateTime day)
+		{
+			return DateTime.TryParseExact(text, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out day);
+		}
+
+		private static string DayText(DateTime day) { return day.ToString("ddd d MMM", CultureInfo.InvariantCulture); }
+
+		// "03-27" of "MNQ 03-27"; null for a name without a contract month (a continuous chart), which fits any.
+		private string ChartContract()
+		{
+			Match m = Regex.Match(Instrument.FullName ?? "", @"\d\d-\d\d$");
+			return m.Success ? m.Value : null;
+		}
+
+		// The levels logged for this session and this chart's contract month, or null.
+		private TraderDay TraderToday()
+		{
+			TraderData d = traderData;
+			string c = ChartContract();
+			return d == null ? null : d.Days.LastOrDefault(t => t.Day == curDay && (c == null || t.Contract == c));
+		}
+
+		// What the info box says about the trader's levels and about pasted numbers that differ from them.
+		private List<string> TraderLines()
+		{
+			List<string> lines = new List<string>();
+			TraderData d = traderData;
+			string market = TraderMarket();
+			if (string.IsNullOrWhiteSpace(TraderFileUrl)) return lines;
+			if (d == null)
+			{
+				if (traderError != null && (ShowTraderLevels || UseTraderRi)) lines.Add("HP / MHP: could not load the trader's levels (" + traderError + ").");
+				return lines;
+			}
+			TraderDay today = TraderToday();
+			if (ShowTraderLevels && today != null)
+			{
+				lines.Add("HP / MHP: " + string.Join(", ", today.Levels.Select(l => l.Label + " " + Instrument.MasterInstrument.FormatPrice(l.Price)))
+					+ " (" + (today.Levels.Any(l => l.Estimate) ? "est. = our own estimate, not the trader's" : "read off the trader's " + market + " chart") + ", " + DayText(curDay) + ").");
+				if (ShowPasteLevels && !string.IsNullOrWhiteSpace(PasteLevels))
+					foreach (Lvl p in ParsePaste(PasteLevels))
+					{
+						Lvl t = today.Levels.FirstOrDefault(l => HpKind(l.Label) != null && HpKind(l.Label) == HpKind(p.Label));
+						if (t != null && Math.Abs(t.Price - p.Price) > TickSize)
+							lines.Add(string.Format("CHECK: pasted {0} {1} and the logged {2} {3} are both drawn. If the pasted one is from another day, delete it from the paste box.",
+								p.Label, Instrument.MasterInstrument.FormatPrice(p.Price), t.Label, Instrument.MasterInstrument.FormatPrice(t.Price)));
+					}
+			}
+			else if (ShowTraderLevels && d.Days.Count > 0)
+			{
+				TraderDay other = d.Days.LastOrDefault(t => t.Day == curDay);
+				lines.Add(other != null
+					? "HP / MHP: logged for " + market + " " + other.Contract + ", so not drawn on this " + Instrument.FullName + " chart."
+					: "HP / MHP: none logged yet for " + DayText(curDay) + ".");
+			}
+			DateTime of;
+			double ri = TraderRi(curDay, d, out of);
+			if (ShowVarisBands && ri > 0 && of == curDay && PastedRiUsable() && RiSource != PslRiSource.DailyFileEstimate && Math.Abs(ri - pastedRi) > 1e-9)
+				lines.Add(string.Format(CultureInfo.InvariantCulture, "CHECK: the bands use the pasted RI {0}; the trader's for {1} is {2}. Delete the pasted one to follow the trader's.", pastedRi, DayText(of), ri));
+			return lines;
 		}
 
 		private static object Get(Dictionary<string, object> d, string key) { object v; return d != null && d.TryGetValue(key, out v) ? v : null; }
@@ -1805,6 +2029,7 @@ namespace NinjaTrader.NinjaScript.Indicators
 					List<Action> refresh = new List<Action>();
 					AddToggle(menu, refresh, "Levels", () => ShowSessionLevels, v => ShowSessionLevels = v);
 					AddToggle(menu, refresh, "VARIS", () => ShowVarisBands, v => ShowVarisBands = v);
+					AddToggle(menu, refresh, "HP / MHP", () => ShowTraderLevels, v => ShowTraderLevels = v);
 					AddToggle(menu, refresh, "S/R", () => ShowSupportResistance, v => ShowSupportResistance = v);
 					AddToggle(menu, refresh, "Trend", () => ShowTrendlines, v => ShowTrendlines = v);
 					AddToggle(menu, refresh, "Fib", () => ShowFib, v => ShowFib = v);
@@ -1883,6 +2108,7 @@ namespace NinjaTrader.NinjaScript.Indicators
 		[Display(Name = "Alerts near levels", Order = 14, GroupName = "1. Features")] public bool EnableAlerts { get; set; }
 		[Display(Name = "Chart toggle buttons", Description = "A \"PropSim\" button on the chart toolbar with a tick list to show / hide each part.", Order = 15, GroupName = "1. Features")] public bool ShowChartButtons { get; set; }
 		[Display(Name = "Opening gaps (NWOG / NDOG) and 6 PM open", Description = "NWOG: Friday's last price to Sunday's 6 PM open. NDOG: the previous session's last price to today's 6 PM open. Drawn from this chart's own candles.", Order = 16, GroupName = "1. Features")] public bool ShowGaps { get; set; }
+		[Display(Name = "HP / MHP (automatic)", Description = "The trader's HP / MHP for this session, read off the trader's charts and logged. Nothing to paste. Nothing is drawn until they are logged.", Order = 17, GroupName = "1. Features")] public bool ShowTraderLevels { get; set; }
 
 		// 2. VARIS: risk interval by product family
 		[Display(Name = "NQ / MNQ (Nasdaq 100)", Order = 1, GroupName = "2. VARIS - Risk interval by product family")] public double RiNq { get; set; }
@@ -1901,6 +2127,7 @@ namespace NinjaTrader.NinjaScript.Indicators
 		[Display(Name = "Other instrument - risk interval (points)", Order = 14, GroupName = "2. VARIS - Risk interval by product family")] public double RiOther { get; set; }
 		[Display(Name = "Force use of 'Other' RI regardless of detected symbol", Order = 15, GroupName = "2. VARIS - Risk interval by product family")] public bool ForceOther { get; set; }
 		[Range(1, 100)][Display(Name = "Margin divisor (for a pasted MARGIN)", Description = "A pasted 'MARGIN 42557' (CME's maintenance margin, long, for the contract month the trader uses) sets this chart's RI to margin / dollars per point / this number, rounded to the tick. 7.276 reproduces the trader's NQ, ES, gold and crude numbers for 10 Dec and his NQ number for 11 Dec. A pasted RI wins over a pasted margin.", Order = 16, GroupName = "2. VARIS - Risk interval by product family")] public double MarginDivisor { get; set; }
+		[Display(Name = "Use the trader's logged RI (automatic)", Description = "The bands use the trader's risk interval for each trading day from the levels log (his last one until a new one is logged). A pasted RI wins over it; the numbers above are used when there is none.", Order = 17, GroupName = "2. VARIS - Risk interval by product family")] public bool UseTraderRi { get; set; }
 
 		[Display(Name = "VIX futures symbol (front month)", Description = "Stored only; not used in any calculation yet.", Order = 1, GroupName = "3. VARIS - Volatility reference")] public string VixSymbol { get; set; }
 		[Display(Name = "VWAP anchor", Order = 1, GroupName = "4. VARIS - Session anchor")] public PslVwapAnchor VwapAnchor { get; set; }
@@ -1935,6 +2162,7 @@ namespace NinjaTrader.NinjaScript.Indicators
 		[Range(1, 1000)][Display(Name = "Alert distance (ticks)", Order = 4, GroupName = "8. Daily file")] public int AlertTicks { get; set; }
 		[Display(Name = "Alert sound file", Order = 5, GroupName = "8. Daily file")] public string AlertSound { get; set; }
 		[Range(1, 1000)][Display(Name = "Warn when file and chart PD High / Low differ by more than (ticks)", Order = 6, GroupName = "8. Daily file")] public int FileCheckTicks { get; set; }
+		[Display(Name = "HP / MHP and RI file URL or path", Order = 7, GroupName = "8. Daily file")] public string TraderFileUrl { get; set; }
 
 		[XmlIgnore][Display(Name = "Session levels", Order = 1, GroupName = "9. Colours")] public Brush SessionBrush { get; set; }
 		[Browsable(false)] public string SessionBrushSerialize { get { return Serialize.BrushToString(SessionBrush); } set { SessionBrush = Serialize.StringToBrush(value); } }

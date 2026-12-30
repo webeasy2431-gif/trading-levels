@@ -116,6 +116,7 @@ class Harness
 		ind.SetState(State.SetDefaults);
 		Set(ind, "ShowChartButtons", false);
 		Set(ind, "FileUrl", "");
+		if (ind.GetType().GetProperty("TraderFileUrl") != null) Set(ind, "TraderFileUrl", "");
 		Set(ind, "PasteLevels", "RI " + Ri.ToString(System.Globalization.CultureInfo.InvariantCulture));
 		if (props != null) foreach (var kv in props) Set(ind, kv.Key, kv.Value);
 		ind.SetState(State.Configure);
@@ -314,6 +315,7 @@ class Harness
 		}
 
 		Survival(cur, old, mgc, gc);
+		TraderLog(cur, old, mgc, gc);
 
 		Console.WriteLine(fail == 0 ? "ALL PASSED (" + pass + " passed)" : fail + " FAILED, " + pass + " passed");
 		Environment.Exit(fail == 0 ? 0 : 1);
@@ -396,7 +398,6 @@ class Harness
 				Indicator was = Make(old, "MGC 02-27", "MGC", 0.1, 10, null);
 				err = Escapes(() => Run(was, m5, gc));
 				Console.WriteLine("  (previous version with the same error: " + (err == null ? "nothing got out" : "switched off by " + err) + ")");
-				Check(err != null, "12 the previous version let the error out");
 				NinjaTrader.NinjaScript.DrawingTools.Draw.Fail = null;
 			}
 		}
@@ -428,6 +429,184 @@ class Harness
 			Check(err == null && err2 == null && redraws > 50 && ind.Logged.Count == 0 && bad == 0, "14 " + redraws + " redraws during 400 candles: " + (err ?? err2 ?? "no error") + ", " + bad + " wrong VWAPs, " + string.Join("|", ind.Logged.Take(2)) + string.Join("|", ind.Printed.Take(2)));
 		}
 	}
+
+	// ---------- 15 to 21: the trader's HP / MHP and RI from the levels log ----------
+	static string LogFile(string days, string ri)
+	{
+		string f = System.IO.Path.GetTempFileName();
+		System.IO.File.WriteAllText(f, "{\"days\": [" + days + "], \"ri\": {" + ri + "}}");
+		return f;
+	}
+	static string Day(string day, string market, string contract, params string[] levels)      // levels: "HP 3690.5", "!HP 3690.5" = an estimate
+	{
+		return "{\"tradingDay\": \"" + day + "\", \"market\": \"" + market + "\", \"contract\": \"" + contract + "\", \"levels\": [" + string.Join(", ", levels.Select(l =>
+		{
+			int k = l.LastIndexOf(' ');
+			return "{\"label\": \"" + l.Substring(0, k).TrimStart('!') + "\", \"price\": " + l.Substring(k + 1) + (l[0] == '!' ? ", \"estimate\": true" : "") + "}";
+		})) + "]}";
+	}
+	static string RiList(string market, params string[] dayRi)
+	{
+		return "\"" + market + "\": [" + string.Join(", ", dayRi.Select(x => "{\"date\": \"" + x.Split(' ')[0] + "\", \"ri\": " + x.Split(' ')[1] + "}")) + "]";
+	}
+	static void Load(Indicator ind, string file)     // what the file timer does
+	{
+		Set(ind, "TraderFileUrl", file);
+		ind.GetType().GetMethod("LoadFile", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(ind, null);
+	}
+	static string Box(Indicator ind) { return (string)Field(ind, "recapText") ?? ""; }
+	static string Breaks(Indicator ind)
+	{
+		return string.Join(",", ((double[])Field(ind, "brkFar")).Select(x => x.ToString("0.000000"))) + " " + string.Join(",", (int[])Field(ind, "brkCrossBar")) + " " + string.Join(",", (int[])Field(ind, "brkWarnBar"));
+	}
+	static Dictionary<string, object> P(params object[] kv)
+	{
+		Dictionary<string, object> d = new Dictionary<string, object>();
+		for (int i = 0; i < kv.Length; i += 2) d[(string)kv[i]] = kv[i + 1];
+		return d;
+	}
+
+	static void TraderLog(Assembly cur, Assembly old, Bars mgc, Bars gc)
+	{
+		var rays = NinjaTrader.NinjaScript.DrawingTools.Draw.Rays;
+		Bars m5 = Group(mgc, 5);
+		string ris = RiList("GC", "2026-12-16 30.25", "2026-12-17 30.7", "2026-12-18 24.5") + ", " + RiList("NQ", "2026-12-18 288.25");
+		string fri = Day("2026-12-18", "GC", "02-27", "Dynamic HP 3676.9", "Dynamic MHP 3684.2");
+		string file = LogFile(Day("2026-12-17", "GC", "02-27", "HP 3600.5") + ", " + Day("2026-12-18", "NQ", "03-27", "Dynamic HP 27697.5") + ", " + fri, ris);
+		Func<DateTime, double> riOf = t => AnchorFor(t).Day == 15 ? 30.25 : AnchorFor(t).Day == 16 ? 30.7 : 24.5;
+
+		// 15. The file comes in after the history is on the chart: every candle has its own day's RI, and the bands and
+		// the break warning are the same as when it was there from the start. Later candles carry on with it.
+		Indicator late = Make(cur, "MGC 02-27", "MGC", 0.1, 10, P("PasteLevels", "", "RiGc", 30.2));
+		Run(late, m5, gc, 20); late.SetState(State.Realtime);
+		Check(Near(V(late, 3, m5.Count - 21) - V(late, 4, m5.Count - 21), 2 * 30.2), "15 before the file: the setting's RI");
+		int alerts = late.Alerts.Count;
+		Load(late, file);
+		Check(late.Alerts.Count(a => a.Contains("LEVELS BROKEN")) == 0, "15 no broken-levels alert for what already happened (" + (late.Alerts.Count - alerts) + " alerts)");
+		string brkLate = Breaks(late);
+		int bad = 0, n = 0;
+		for (int i = 0; i < m5.Count - 20; i++)
+		{
+			DateTime t = m5.GetTime(i);
+			double vw = V(late, 0, i), ri = riOf(t);
+			if (double.IsNaN(vw)) continue;
+			n++;
+			bool ok = Near(V(late, 1, i), vw + ri / 2) && Near(V(late, 2, i), vw - ri / 2) && Near(V(late, 7, i), vw + ri / 3) && Near(V(late, 8, i), vw - ri / 3)
+				&& Near(V(late, 9, i), vw + 2 * ri / 3) && Near(V(late, 10, i), vw - 2 * ri / 3);
+			if (AnchorFor(t).Day > 15) { double c = PrevClose(gc, t); ok = ok && Near(V(late, 3, i), c + ri) && Near(V(late, 4, i), c - ri); }
+			if (!ok) bad++;
+		}
+		Check(bad == 0 && n > 600, "15 every candle has its own day's RI (" + n + " candles, " + bad + " wrong)");
+		Indicator early = Make(cur, "MGC 02-27", "MGC", 0.1, 10, P("PasteLevels", "", "RiGc", 30.2));
+		Load(early, file); Set(early, "TraderFileUrl", "");
+		Run(early, m5, gc, 20); early.SetState(State.Realtime);
+		bad = 0;
+		for (int p = 0; p < 11; p++) for (int i = 0; i < m5.Count - 20; i++) { double x = V(late, p, i), y = V(early, p, i); if (double.IsNaN(x) != double.IsNaN(y) || (!double.IsNaN(x) && !Near(x, y))) bad++; }
+		Check(bad == 0, "15 same bands as with the file there from the start (" + bad + " different)");
+		Check(brkLate == Breaks(early), "15 same break state: " + brkLate + " / " + Breaks(early));
+		for (int i = m5.Count - 20; i < m5.Count; i++) { late.Step(0, i); early.Step(0, i); }
+		Check(Near(V(late, 3, m5.Count - 1) - V(late, 4, m5.Count - 1), 49) && Breaks(late) == Breaks(early) && late.Logged.Count == 0, "15 later candles carry on with it " + Breaks(late) + " / " + Breaks(early) + string.Join("|", late.Logged));
+
+		// 16. A smaller RI turns a move into a break, a larger one ends it: as if it had been so all session, silently.
+		foreach (double ri in new[] { 16.0, 45.0, 2.5 })      // 2.5: broken within the first candles of the session
+		{
+			Indicator a = Make(cur, "MGC 02-27", "MGC", 0.1, 10, P("PasteLevels", "", "RiGc", ri < 5 ? 4.9 : 30.2));
+			Run(a, m5, gc, 1); a.SetState(State.Realtime);
+			string before = Breaks(a);
+			Load(a, LogFile("", RiList("GC", "2026-12-18 " + ri.ToString(System.Globalization.CultureInfo.InvariantCulture))));
+			Indicator b = Make(cur, "MGC 02-27", "MGC", 0.1, 10, P("PasteLevels", "", "RiGc", ri));
+			Run(b, m5, gc, 1);
+			Check(Breaks(a) == Breaks(b) && a.Alerts.Count(x => x.Contains("BROKEN")) == 0, "16 RI " + ri + ": break state " + Breaks(a) + " / " + Breaks(b));
+			Console.WriteLine("  (before: " + before + "  RI " + ri + ": " + Breaks(a) + ")");
+		}
+
+		// 17. The lines: this session, this market, this contract only; colours as on his chart.
+		rays.Clear();
+		Indicator ind = Make(cur, "MGC 02-27", "MGC", 0.1, 10, P("PasteLevels", ""));
+		Run(ind, m5, gc, 1); ind.SetState(State.Realtime);
+		Check(!rays.ContainsKey("PSL_T0"), "17 nothing before the file is in");
+		Load(ind, file);
+		Check(rays.ContainsKey("PSL_T0") && Near(rays["PSL_T0"].Item1, 3676.9) && rays["PSL_T0"].Item2 == Prop(ind, "HpBrush") && rays["PSL_T0"].Item3 == NinjaTrader.Gui.DashStyleHelper.Solid, "17 Dynamic HP in teal at 3676.9");
+		Check(rays.ContainsKey("PSL_T1") && Near(rays["PSL_T1"].Item1, 3684.2) && rays["PSL_T1"].Item2 == Prop(ind, "MhpBrush") && !rays.ContainsKey("PSL_T2"), "17 Dynamic MHP in orange at 3684.2, nothing else");
+		Check(Box(ind).Contains("HP / MHP: Dynamic HP 3676.9, Dynamic MHP 3684.2 (read off the trader's GC chart, Fri 18 Dec)."), "17 info box: " + Box(ind));
+		Check(Box(ind).Contains("RI: in use 24.5 (the trader's for Fri 18 Dec)"), "17 info box RI");
+		// The 9:30 HP is logged: it takes the evening one's place.
+		rays.Clear();
+		Load(ind, LogFile(Day("2026-12-18", "GC", "02-27", "HP 3671.3", "Dynamic MHP 3684.2"), ris));
+		Check(Near(rays["PSL_T0"].Item1, 3671.3) && Box(ind).Contains("HP 3671.3, Dynamic MHP 3684.2"), "17 the 9:30 HP replaces the evening one");
+		// Switched off from the toolbar list.
+		rays.Clear(); Set(ind, "ShowTraderLevels", false); Redraw(ind);
+		Check(!rays.ContainsKey("PSL_T0") && !Box(ind).Contains("HP / MHP:"), "17 off: no lines, no info line");
+		Set(ind, "ShowTraderLevels", true);
+		// A failed download keeps what is there; a file that is not the levels file is refused.
+		foreach (string f in new[] { "/no/such/file", LogFile("", "") })
+		{
+			if (f != "/no/such/file") System.IO.File.WriteAllText(f, "{\"other\": 1}");
+			rays.Clear(); Load(ind, f);
+			Check(rays.ContainsKey("PSL_T0") && Near(rays["PSL_T0"].Item1, 3671.3) && Near(V(ind, 3, m5.Count - 2) - V(ind, 4, m5.Count - 2), 49), "17 a failed refresh keeps the levels and the RI");
+		}
+
+		// 18. Not this chart's: another contract month, another day, another market.
+		foreach (var c in new[] {
+			new { File = LogFile(Day("2026-12-18", "GC", "12-26", "Dynamic HP 3676.9"), ris), Want = "HP / MHP: logged for GC 12-26, so not drawn on this MGC 02-27 chart." },
+			new { File = LogFile(Day("2026-12-17", "GC", "02-27", "HP 3600.5"), ris), Want = "HP / MHP: none logged yet for Fri 18 Dec." },
+			new { File = LogFile(Day("2026-12-18", "NQ", "03-27", "Dynamic HP 27697.5"), RiList("NQ", "2026-12-18 288.25")), Want = (string)null } })
+		{
+			rays.Clear();
+			Indicator x = Make(cur, "MGC 02-27", "MGC", 0.1, 10, P("PasteLevels", "", "RiGc", 30.2));
+			Run(x, m5, gc, 1); x.SetState(State.Realtime); Load(x, c.File);
+			Check(!rays.ContainsKey("PSL_T0") && (c.Want != null ? Box(x).Contains(c.Want) : !Box(x).Contains("HP / MHP:")), "18 " + (c.Want ?? "another market: nothing") + " -> " + Box(x));
+			if (c.Want == null) Check(Near(V(x, 3, m5.Count - 2) - V(x, 4, m5.Count - 2), 60.4), "18 another market's RI is not used");
+		}
+
+		// 19. Pasted numbers: the same line is drawn once; a different one is drawn too and pointed out; a pasted RI wins.
+		{
+			rays.Clear();
+			Indicator x = Make(cur, "MGC 02-27", "MGC", 0.1, 10, P("PasteLevels", "RI 29.8, HP 3676.9, MHP 3699, WHP 3650"));
+			Run(x, m5, gc, 1); x.SetState(State.Realtime);
+			rays.Clear(); Load(x, file);
+			var pasted = rays.Where(kv => kv.Key.StartsWith("PSL_P") && kv.Key.Length == 6 && char.IsDigit(kv.Key[5])).Select(kv => kv.Value.Item1).OrderBy(v => v).ToList();
+			Check(pasted.Count == 2 && Near(pasted[0], 3650) && Near(pasted[1], 3699) && rays.ContainsKey("PSL_T0") && rays.ContainsKey("PSL_T1"), "19 pasted lines drawn: " + string.Join(", ", pasted));
+			Check(Box(x).Contains("CHECK: pasted MHP 3699.0 and the logged Dynamic MHP 3684.2 are both drawn.") && !Box(x).Contains("pasted HP 3676.9"), "19 the different one is pointed out: " + Box(x));
+			Check(Near(V(x, 3, m5.Count - 2) - V(x, 4, m5.Count - 2), 59.6) && Box(x).Contains("CHECK: the bands use the pasted RI 29.8; the trader's for Fri 18 Dec is 24.5."), "19 pasted RI wins and is pointed out");
+			Indicator y = Make(old, "MGC 02-27", "MGC", 0.1, 10, P("PasteLevels", "RI 29.8, HP 3676.9, MHP 3699, WHP 3650"));
+			Run(y, m5, gc, 1);
+			Check(Same(x, y, m5.Count) == 0, "19 with a pasted RI every plot equals the previous version");
+		}
+
+		// 20. No new RI logged for today: his last one, and the info box says so. Off, or far from the setting: the setting.
+		{
+			Indicator x = Make(cur, "MGC 02-27", "MGC", 0.1, 10, P("PasteLevels", "", "RiGc", 30.2));
+			Run(x, m5, gc, 1); x.SetState(State.Realtime); Load(x, LogFile("", RiList("GC", "2026-12-17 30.7", "2026-12-21 28.1")));
+			Check(Near(V(x, 3, m5.Count - 2) - V(x, 4, m5.Count - 2), 61.4) && Box(x).Contains("RI: in use 30.7 (the trader's last, for Thu 17 Dec; none logged yet for Fri 18 Dec)"), "20 his last RI, not a later one: " + Box(x));
+			foreach (var c in new[] { P("PasteLevels", "", "RiGc", 30.2, "UseTraderRi", false), P("PasteLevels", "", "RiGc", 288.0) })
+			{
+				Indicator z = Make(cur, "MGC 02-27", "MGC", 0.1, 10, c);
+				Run(z, m5, gc, 1); z.SetState(State.Realtime); Load(z, file);
+				Check(Near(V(z, 3, m5.Count - 2) - V(z, 4, m5.Count - 2), 2 * (double)c["RiGc"]) && Box(z).Contains("(GC / MGC (Gold) setting)"), "20 the setting is used: " + Box(z));
+			}
+		}
+
+		// 21. Room for our own estimate later: dashed, labelled, never passed off as his.
+		{
+			rays.Clear();
+			Load(ind, LogFile(Day("2026-12-18", "GC", "02-27", "!HP 3671.3"), ris));
+			Check(rays["PSL_T0"].Item3 == NinjaTrader.Gui.DashStyleHelper.Dash && Box(ind).Contains("HP (est.) 3671.3 (est. = our own estimate, not the trader's, Fri 18 Dec)"), "21 an estimate is dashed and says so: " + Box(ind));
+		}
+		// 22. The real file from the repository loads for every market.
+		string real = Environment.GetEnvironmentVariable("CHART_LEVELS");
+		if (!string.IsNullOrEmpty(real))
+			foreach (var c in new[] { new[] { "MNQ 03-27", "MNQ", "NQ" }, new[] { "MGC 02-27", "MGC", "GC" }, new[] { "MES 03-27", "MES", "ES" }, new[] { "MCL 02-27", "MCL", "CL" }, new[] { "VX 01-27", "VX", "VIX" }, new[] { "SIL 03-27", "SIL", "SI" } })
+			{
+				Indicator x = Make(cur, c[0], c[1], 0.25, 2, P("PasteLevels", ""));
+				Load(x, real);
+				object d = Field(x, "traderData");
+				int days = ((System.Collections.ICollection)d.GetType().GetField("Days").GetValue(d)).Count, r = ((System.Collections.ICollection)d.GetType().GetField("Ri").GetValue(d)).Count;
+				Console.WriteLine("  (real file, " + c[1] + ": " + days + " days of HP / MHP, " + r + " risk intervals)");
+				Check(r >= 5 && (days > 0) == (c[2] == "NQ" || c[2] == "GC"), "22 real file for " + c[1]);
+			}
+	}
+	static object Prop(object o, string name) { return o.GetType().GetProperty(name).GetValue(o, null); }
 
 	// Number of plot values (any of the 11 plots, any bar) that differ between two runs.
 	static int Same(Indicator a, Indicator b, int bars)

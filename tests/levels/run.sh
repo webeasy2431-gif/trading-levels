@@ -1,5 +1,6 @@
 #!/bin/sh
-# Tests for the full-size VWAP / DD centre, and for errors never taking the lines off the chart, in
+# Tests for the full-size VWAP / DD centre, for errors never taking the lines off the chart, and for the
+# trader's HP / MHP and RI from daily/chart-levels.json, in
 # ninjatrader/PropSimLevels.cs under Mono, with stand-ins for the
 # NinjaTrader types. Compares the current file with the version at git revision $1 (default HEAD~1 of the file).
 # Needs: git, mono-mcs, mono-runtime, libmono-system-componentmodel-dataannotations4.0-cil
@@ -17,4 +18,5 @@ for v in psl psl_old; do
 	mcs -langversion:5 -target:library -nowarn:649 -out:"$out/$v.dll" -r:"$out/stubs.dll" -r:System.ComponentModel.DataAnnotations.dll -r:System.Xml.dll "$out/$v.cs"
 done
 mcs -out:"$out/harness.exe" -r:"$out/stubs.dll" -r:System.Core.dll "$here/harness.cs"
+export CHART_LEVELS="$repo/daily/chart-levels.json"
 cd "$out" && mono harness.exe "$out/psl.dll" "$out/psl_old.dll"

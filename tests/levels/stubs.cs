@@ -302,6 +302,8 @@ namespace NinjaTrader.NinjaScript.DrawingTools
 		// Test hooks: an error for the tags Fail picks; every start position, by tag. A start outside the chart's candles is an error.
 		public static Func<string, bool> Fail;
 		public static Dictionary<string, int> Start = new Dictionary<string, int>();
+		// Every level line drawn from the chart's candles, by tag: price, colour, dash style.
+		public static Dictionary<string, Tuple<double, System.Windows.Media.Brush, NinjaTrader.Gui.DashStyleHelper>> Rays = new Dictionary<string, Tuple<double, System.Windows.Media.Brush, NinjaTrader.Gui.DashStyleHelper>>();
 		private static void Check(NinjaTrader.NinjaScript.Indicators.Indicator o, string tag, int startBarsAgo)
 		{
 			if (Fail != null && Fail(tag)) throw new InvalidOperationException("test error in " + tag);
@@ -309,7 +311,7 @@ namespace NinjaTrader.NinjaScript.DrawingTools
 			lock (Start) Start[tag] = startBarsAgo;
 		}
 		public static Ray Ray(NinjaTrader.NinjaScript.Indicators.Indicator o, string tag, bool autoScale, int startBarsAgo, double startY, int endBarsAgo, double endY, System.Windows.Media.Brush b, NinjaTrader.Gui.DashStyleHelper d, int w)
-		{ Check(o, tag, startBarsAgo); lock (Calls) Calls.Add("ray " + tag); return new Ray { Tag = tag }; }
+		{ Check(o, tag, startBarsAgo); lock (Calls) { Calls.Add("ray " + tag); Rays[tag] = Tuple.Create(startY, b, d); } return new Ray { Tag = tag }; }
 		public static Ray Ray(NinjaTrader.NinjaScript.Indicators.Indicator o, string tag, bool autoScale, DateTime startTime, double startY, DateTime endTime, double endY, System.Windows.Media.Brush b, NinjaTrader.Gui.DashStyleHelper d, int w)
 		{ Calls.Add("ray " + tag); return new Ray { Tag = tag }; }
 		public static Region Region(NinjaTrader.NinjaScript.Indicators.Indicator o, string tag, int startBarsAgo, int endBarsAgo, NinjaTrader.NinjaScript.ISeries<double> s, double price, System.Windows.Media.Brush area, int opacity)

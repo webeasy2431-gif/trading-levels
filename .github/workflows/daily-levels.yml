@@ -9,6 +9,10 @@ on:
     - cron: '20 22 * * *'
     - cron: '50 23 * * *'
     - cron: '20 2 * * *'
+  # New numbers from the trader's charts: remake the files the indicators read.
+  push:
+    branches: [main]
+    paths: [trader_levels.csv, ri_history.csv]
   workflow_dispatch: {}
 
 permissions:
@@ -37,6 +41,7 @@ jobs:
             git fetch -q origin "${GITHUB_REF_NAME}" && git reset -q --hard FETCH_HEAD ||
               echo "::warning::could not fetch the latest copy; using this run's checkout"
             python scripts/daily_levels.py
+            python scripts/chart_levels.py || echo "::warning::chart-levels.json was not updated"
             git add daily/
             if git diff --cached --quiet; then echo "No changes"; exit 0; fi
             if [ -z "$(git diff --cached -U0 daily/ | grep '^[+-] ' | grep -v '"generatedAt"')" ]; then
