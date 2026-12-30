@@ -11,7 +11,7 @@
     "olderBarsFrom": "MNQ=F"
   },
   "priceSource": "Yahoo Finance MNQH27.CME daily bars (CME Micro E-mini Nasdaq-100, 03-27); days before the 2026-12-10 rollover are MNQ=F + 287.75 (NinjaTrader's merge back adjusted)",
-  "generatedAt": "2026-12-29T21:44:37-05:00",
+  "generatedAt": "2026-12-29T22:46:48-05:00",
   "session": {
     "tradingDay": "2026-12-30",
     "start": "2026-12-29T18:00:00-05:00",
@@ -76,12 +76,12 @@
   "atr14": 699.11,
   "riskInterval": {
     "product": "NQ / MNQ",
-    "manual": 301.25,
-    "manualDate": "2026-12-29",
-    "estimate": 209.5,
+    "manual": 299.75,
+    "manualDate": "2026-12-30",
+    "estimate": 209.75,
     "method": "price x stdev(20 daily log returns) x calibration factor",
-    "factor": 0.4318,
-    "calibratedOn": 20,
+    "factor": 0.4323,
+    "calibratedOn": 21,
     "note": "Estimate, not the trader's number. The manual value is the last one the trader showed."
   },
   "events": [
