@@ -11,30 +11,30 @@
     "olderBarsFrom": "MNQ=F"
   },
   "priceSource": "Yahoo Finance MNQH27.CME daily bars (CME Micro E-mini Nasdaq-100, 03-27); days before the 2026-12-10 rollover are MNQ=F + 287.75 (NinjaTrader's merge back adjusted)",
-  "generatedAt": "2026-12-28T23:14:18-05:00",
+  "generatedAt": "2026-12-29T21:44:37-05:00",
   "session": {
-    "tradingDay": "2026-12-29",
-    "start": "2026-12-28T18:00:00-05:00",
-    "end": "2026-12-29T17:00:00-05:00"
+    "tradingDay": "2026-12-30",
+    "start": "2026-12-29T18:00:00-05:00",
+    "end": "2026-12-30T17:00:00-05:00"
   },
   "levels": [
     {
-      "price": 28289.0,
+      "price": 28263.25,
       "label": "PD High",
       "kind": "resistance",
-      "why": "Previous trading day's high (Mon 28 Dec)."
+      "why": "Previous trading day's high (Tue 29 Dec)."
     },
     {
-      "price": 27862.0,
+      "price": 27960.5,
       "label": "PD Low",
       "kind": "support",
-      "why": "Previous trading day's low (Mon 28 Dec)."
+      "why": "Previous trading day's low (Tue 29 Dec)."
     },
     {
-      "price": 28184.75,
+      "price": 28020.75,
       "label": "PD Close",
       "kind": "reference",
-      "why": "Previous trading day's settlement price, Yahoo's daily close (Mon 28 Dec). A chart's last trade at 5 PM can differ."
+      "why": "Previous trading day's settlement price, Yahoo's daily close (Tue 29 Dec). A chart's last trade at 5 PM can differ."
     },
     {
       "price": 28390.25,
@@ -73,12 +73,12 @@
       "why": "Low of November 2026."
     }
   ],
-  "atr14": 706.7,
+  "atr14": 699.11,
   "riskInterval": {
     "product": "NQ / MNQ",
     "manual": 301.25,
     "manualDate": "2026-12-29",
-    "estimate": 212.0,
+    "estimate": 209.5,
     "method": "price x stdev(20 daily log returns) x calibration factor",
     "factor": 0.4318,
     "calibratedOn": 20,
@@ -93,7 +93,7 @@
       "impact": "High",
       "forecast": null,
       "previous": null,
-      "inSession": false
+      "inSession": true
     },
     {
       "time": "2027-01-01T08:00:00-05:00",
