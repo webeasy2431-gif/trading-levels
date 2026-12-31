@@ -213,12 +213,12 @@
    "contract": "03-27",
    "levels": [
     {
-     "label": "Dynamic HP",
-     "price": 27740.87
+     "label": "HP",
+     "price": 27765.6
     },
     {
-     "label": "Dynamic MHP",
-     "price": 27865.45
+     "label": "MHP",
+     "price": 27807.1
     }
    ]
   }
