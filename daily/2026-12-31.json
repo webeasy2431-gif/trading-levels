@@ -11,7 +11,7 @@
     "olderBarsFrom": "MNQ=F"
   },
   "priceSource": "Yahoo Finance MNQH27.CME daily bars (CME Micro E-mini Nasdaq-100, 03-27); days before the 2026-12-10 rollover are MNQ=F + 287.75 (NinjaTrader's merge back adjusted)",
-  "generatedAt": "2026-12-30T20:06:03-05:00",
+  "generatedAt": "2026-12-30T21:10:26-05:00",
   "session": {
     "tradingDay": "2026-12-31",
     "start": "2026-12-30T18:00:00-05:00",
@@ -19,22 +19,22 @@
   },
   "levels": [
     {
-      "price": 28263.25,
+      "price": 28197.75,
       "label": "PD High",
       "kind": "resistance",
-      "why": "Previous trading day's high (Tue 29 Dec)."
+      "why": "Previous trading day's high (Wed 30 Dec)."
     },
     {
-      "price": 27960.5,
+      "price": 27630.5,
       "label": "PD Low",
       "kind": "support",
-      "why": "Previous trading day's low (Tue 29 Dec)."
+      "why": "Previous trading day's low (Wed 30 Dec)."
     },
     {
-      "price": 28020.75,
+      "price": 27819.25,
       "label": "PD Close",
       "kind": "reference",
-      "why": "Previous trading day's settlement price, Yahoo's daily close (Tue 29 Dec). A chart's last trade at 5 PM can differ."
+      "why": "Previous trading day's settlement price, Yahoo's daily close (Wed 30 Dec). A chart's last trade at 5 PM can differ."
     },
     {
       "price": 28390.25,
@@ -55,7 +55,7 @@
       "why": "High of this week so far."
     },
     {
-      "price": 27862.0,
+      "price": 27630.5,
       "label": "Week Low",
       "kind": "support",
       "why": "Low of this week so far."
@@ -73,15 +73,15 @@
       "why": "Low of November 2026."
     }
   ],
-  "atr14": 699.11,
+  "atr14": 688.55,
   "riskInterval": {
     "product": "NQ / MNQ",
     "manual": 299.75,
-    "manualDate": "2026-12-30",
-    "estimate": 209.75,
+    "manualDate": "2026-12-31",
+    "estimate": 205.25,
     "method": "price x stdev(20 daily log returns) x calibration factor",
-    "factor": 0.4323,
-    "calibratedOn": 21,
+    "factor": 0.4339,
+    "calibratedOn": 22,
     "note": "Estimate, not the trader's number. The manual value is the last one the trader showed."
   },
   "events": [
