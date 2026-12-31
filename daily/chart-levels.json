@@ -206,6 +206,21 @@
      "price": 28159.43
     }
    ]
+  },
+  {
+   "tradingDay": "2026-12-31",
+   "market": "NQ",
+   "contract": "03-27",
+   "levels": [
+    {
+     "label": "Dynamic HP",
+     "price": 27740.75
+    },
+    {
+     "label": "Dynamic MHP",
+     "price": 27865.25
+    }
+   ]
   }
  ],
  "ri": {
