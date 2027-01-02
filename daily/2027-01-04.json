@@ -1,0 +1,78 @@
+{
+  "version": 1,
+  "market": "MNQ",
+  "contract": {
+    "name": "03-27",
+    "yahoo": "MNQH27.CME",
+    "rolledFrom": "12-26",
+    "rolloverDate": "2026-12-10",
+    "offset": 287.75,
+    "offsetDay": "2026-12-09",
+    "olderBarsFrom": "MNQ=F"
+  },
+  "priceSource": "Yahoo Finance MNQH27.CME daily bars (CME Micro E-mini Nasdaq-100, 03-27); days before the 2026-12-10 rollover are MNQ=F + 287.75 (NinjaTrader's merge back adjusted)",
+  "generatedAt": "2027-01-01T21:43:35-05:00",
+  "session": {
+    "tradingDay": "2027-01-04",
+    "start": "2027-01-03T18:00:00-05:00",
+    "end": "2027-01-04T17:00:00-05:00"
+  },
+  "levels": [
+    {
+      "price": 27884.0,
+      "label": "PD High",
+      "kind": "resistance",
+      "why": "Previous trading day's high (Thu 31 Dec)."
+    },
+    {
+      "price": 27266.25,
+      "label": "PD Low",
+      "kind": "support",
+      "why": "Previous trading day's low (Thu 31 Dec)."
+    },
+    {
+      "price": 27493.25,
+      "label": "PD Close",
+      "kind": "reference",
+      "why": "Previous trading day's settlement price, Yahoo's daily close (Thu 31 Dec). A chart's last trade at 5 PM can differ."
+    },
+    {
+      "price": 28289.0,
+      "label": "Prev Week High",
+      "kind": "resistance",
+      "why": "High of the week of Mon 28 Dec."
+    },
+    {
+      "price": 27266.25,
+      "label": "Prev Week Low",
+      "kind": "support",
+      "why": "Low of the week of Mon 28 Dec."
+    },
+    {
+      "price": 28390.25,
+      "label": "Prev Month High",
+      "kind": "resistance",
+      "why": "High of December 2026."
+    },
+    {
+      "price": 25812.25,
+      "label": "Prev Month Low",
+      "kind": "support",
+      "why": "Low of December 2026."
+    }
+  ],
+  "atr14": 648.14,
+  "riskInterval": {
+    "product": "NQ / MNQ",
+    "manual": 299.75,
+    "manualDate": "2026-12-31",
+    "estimate": 205.0,
+    "method": "price x stdev(20 daily log returns) x calibration factor",
+    "factor": 0.4339,
+    "calibratedOn": 22,
+    "note": "Estimate, not the trader's number. The manual value is the last one the trader showed."
+  },
+  "events": [],
+  "recap": null,
+  "recapNote": "The recap and the 'why' notes are added by the daily Claude research run."
+}
